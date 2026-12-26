@@ -122,9 +122,9 @@ export default function ConnectPage() {
         <section aria-labelledby="other" className="grid gap-4 md:grid-cols-2">
           <div className="rounded-2xl border border-line bg-surface p-5">
             <div className="flex items-center gap-2 font-bold">
-              <BookOpen className="size-4 text-brand" /> No MCP? Use llms.txt
+              <BookOpen className="size-4 text-brand" /> What llms.txt contains
             </div>
-            <p className="mt-2 text-sm text-dim">The whole catalog with install commands as plain text. Point any assistant at it.</p>
+            <p className="mt-2 text-sm text-dim">Our usage policy for AI systems and the MCP command — not the catalog. Without MCP, install components directly with the shadcn command next door.</p>
             <a href="/llms.txt" className="mt-3 inline-block font-mono text-sm text-brand hover:underline">{SITE.url}/llms.txt</a>
           </div>
           <div className="rounded-2xl border border-line bg-surface p-5">
