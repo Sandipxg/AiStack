@@ -49,6 +49,11 @@ function score(e: SearchEntry, terms: string[]) {
   return s;
 }
 
+/** Whether a key press belongs to a field the person is typing or choosing in. */
+function isTyping(target: EventTarget | null) {
+  return target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"));
+}
+
 /** The header search box and its Cmd/Ctrl+K results panel. */
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
@@ -65,7 +70,7 @@ export function CommandPalette() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setOpen((o) => !o);
-      } else if (e.key === "/" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+      } else if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target)) {
         e.preventDefault();
         setOpen(true);
       }
