@@ -24,8 +24,10 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const kindParam = typeof sp.kind === "string" ? sp.kind : "";
   const kind = KINDS.some((k) => k.id === kindParam) ? (kindParam as Kind) : undefined;
-  const all = q ? await search(q, undefined, 600) : [];
-  const shown = kind ? all.filter((r) => r.kind === kind) : all;
+  const limit = 600;
+  const all = q ? await search(q, undefined, Infinity) : [];
+  const matches = kind ? all.filter((r) => r.kind === kind) : all;
+  const shown = matches.slice(0, limit);
   const counts = Object.fromEntries(KINDS.map((k) => [k.id, all.filter((r) => r.kind === k.id).length]));
 
   return (
@@ -40,6 +42,11 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
           ))}
         </div>
       </header>
+      {matches.length > limit && (
+        <p className="mb-3 text-sm text-dim">
+          Showing the top {shown.length} of {matches.length} matching results.
+        </p>
+      )}
       {q ? (
         <ResourceBrowser key={`${q}/${kind ?? "all"}`} items={shown.map((r) => toCard(r))} sources={[]} keepOrder />
       ) : (
