@@ -32,6 +32,7 @@ import { LikeButton } from "@/components/like-button";
 import { ShareButton } from "@/components/share-button";
 import { CodeBlock } from "@/components/code-block";
 import { CopyButton } from "@/components/copy-button";
+import { OpenInClaude } from "@/components/open-in-claude";
 import { ResourceCard } from "@/components/resource-card";
 import { Tag } from "@/components/badges";
 import { Thumb } from "@/components/thumb";
@@ -250,14 +251,7 @@ function PromptBody({ r }: { r: PromptResource }) {
       <Section
         title="Prompt"
         action={
-          <a
-            href={`https://claude.ai/new?q=${encodeURIComponent(r.prompt)}`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-lg bg-fg px-3 py-1.5 text-xs font-semibold text-bg hover:opacity-90"
-          >
-            Open in Claude <ExternalLink className="size-3" />
-          </a>
+          <OpenInClaude prompt={r.prompt} />
         }
       >
         <CodeBlock code={r.prompt} title="prompt.md" wrap />
