@@ -31,6 +31,8 @@ jobs:
       - run: pnpm test:bot
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:a11y
       - run: pnpm build
       - name: Generated files are committed
         run: git diff --exit-code -- src docs THIRD_PARTY_NOTICES.md
