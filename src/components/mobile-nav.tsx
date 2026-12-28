@@ -32,8 +32,7 @@ export function MobileNav() {
           <Menu className="size-5" />
         </button>
       </div>
-      {open && (
-        <SheetContent
+      <SheetContent
           side="left"
           aria-modal="true"
           showCloseButton={false}
@@ -60,8 +59,7 @@ export function MobileNav() {
               ))}
             </ul>
           </nav>
-        </SheetContent>
-      )}
+      </SheetContent>
     </Sheet>
   );
 }
