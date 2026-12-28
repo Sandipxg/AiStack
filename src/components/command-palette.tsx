@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, CornerDownLeft, Search, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -19,6 +20,29 @@ const KIND_STYLE: Record<Kind, string> = {
 };
 
 const PER_GROUP = 5;
+
+type IndexState =
+  | { status: "loading" }
+  | { status: "ready"; entries: SearchEntry[] }
+  | { status: "error"; needsSignIn: boolean };
+
+function isSearchIndex(value: unknown): value is SearchEntry[] {
+  return Array.isArray(value) && value.every((entry: unknown) => {
+    if (!entry || typeof entry !== "object") return false;
+    const e = entry as Partial<SearchEntry>;
+    return KINDS.some((k) => k.id === e.k) &&
+      typeof e.s === "string" && typeof e.t === "string" && typeof e.d === "string" && typeof e.c === "string";
+  });
+}
+
+/** Use the current local page, never an absolute or protocol-relative redirect. */
+function signInHref() {
+  const { pathname, search, hash } = window.location;
+  const next = pathname.startsWith("/") && !pathname.startsWith("//") && !pathname.includes("\\")
+    ? `${pathname}${search}${hash}`
+    : "/home";
+  return `/login?next=${encodeURIComponent(next)}`;
+}
 
 /** Wrap every occurrence of the query terms in <mark>. */
 function Highlight({ text, terms }: { text: string; terms: string[] }) {
@@ -61,7 +85,8 @@ export function CommandPalette() {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<Kind | "all">("all");
   const [active, setActive] = useState(0);
-  const [index, setIndex] = useState<SearchEntry[] | null>(null);
+  const [indexState, setIndexState] = useState<IndexState>({ status: "loading" });
+  const index = indexState.status === "ready" ? indexState.entries : null;
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -82,14 +107,33 @@ export function CommandPalette() {
 
   useEffect(() => {
     if (!open) return;
-    requestAnimationFrame(() => input.current?.focus());
-    if (!index) {
-      fetch("/search-index.json")
-        .then((r) => r.json())
-        .then(setIndex)
-        .catch(() => setIndex([]));
+    const frame = requestAnimationFrame(() => input.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || indexState.status !== "loading") return;
+    const controller = new AbortController();
+
+    async function loadIndex() {
+      try {
+        const response = await fetch("/search-index.json", { signal: controller.signal, cache: "no-store" });
+        if (controller.signal.aborted) return;
+        if (!response.ok) {
+          setIndexState({ status: "error", needsSignIn: response.status === 401 });
+          return;
+        }
+        const data: unknown = await response.json();
+        if (!isSearchIndex(data)) throw new Error("Invalid search index");
+        if (!controller.signal.aborted) setIndexState({ status: "ready", entries: data });
+      } catch {
+        if (!controller.signal.aborted) setIndexState({ status: "error", needsSignIn: false });
+      }
     }
-  }, [open, index]);
+
+    void loadIndex();
+    return () => controller.abort();
+  }, [open, indexState.status]);
 
   const terms = useMemo(() => q.toLowerCase().split(/\s+/).filter(Boolean), [q]);
 
@@ -119,6 +163,11 @@ export function CommandPalette() {
     setOpen(false);
     setQ("");
     setActive(0);
+  };
+  const retry = () => {
+    setIndexState({ status: "loading" });
+    setActive(0);
+    input.current?.focus();
   };
   const go = (e: SearchEntry) => {
     close();
@@ -160,6 +209,9 @@ export function CommandPalette() {
               aria-label="Search"
               className="flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
               onMouseDown={(e) => e.stopPropagation()}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") close();
+              }}
             >
               <div className="flex items-center gap-3 border-b border-line px-4">
                 <Search className="size-5 text-brand" />
@@ -171,22 +223,21 @@ export function CommandPalette() {
                     setActive(0);
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === "Escape") close();
-                    else if (e.key === "ArrowDown") {
+                    if (e.key === "ArrowDown") {
                       e.preventDefault();
                       setActive((a) => Math.min(a + 1, flat.length));
                     } else if (e.key === "ArrowUp") {
                       e.preventDefault();
                       setActive((a) => Math.max(a - 1, 0));
-                    } else if (e.key === "Enter") {
+                    } else if (e.key === "Enter" && index) {
                       if (flat[active]) go(flat[active]);
                       else if (q.trim()) seeAll();
                     }
                   }}
                   placeholder="What are you building?"
                   role="combobox"
-                  aria-expanded="true"
-                  aria-controls="palette-results"
+                  aria-expanded={index !== null}
+                  aria-controls={index ? "palette-results" : undefined}
                   aria-activedescendant={flat[active] ? `pr-${active}` : undefined}
                   className="h-14 flex-1 bg-transparent text-base outline-none placeholder:text-subtle"
                 />
@@ -214,7 +265,7 @@ export function CommandPalette() {
                     )}
                   >
                     {k.name}
-                    {terms.length > 0 && (
+                    {index && terms.length > 0 && (
                       <span className={cn("tabular-nums", kind === k.id ? "opacity-70" : "text-subtle")}>
                         {k.id === "all" ? total : (totals[k.id] ?? 0)}
                       </span>
@@ -223,8 +274,31 @@ export function CommandPalette() {
                 ))}
               </div>
 
-              <div ref={list} id="palette-results" role="listbox" className="scrollbar-thin flex-1 overflow-y-auto p-2">
-                {!index && <p className="p-8 text-center text-sm text-dim">Loading the catalog…</p>}
+              <p role="status" className="sr-only">
+                {indexState.status === "loading" ? "Loading the catalog…" : index &&
+                  (terms.length ? (total ? `${total} results found.` : "No results found.") : "Search catalog loaded.")}
+              </p>
+              <div ref={list} id="palette-results" role={index ? "listbox" : undefined} className="scrollbar-thin flex-1 overflow-y-auto p-2">
+                {indexState.status === "loading" && <p className="p-8 text-center text-sm text-dim">Loading the catalog…</p>}
+                {indexState.status === "error" && (
+                  <div className="space-y-3 p-6 text-center">
+                    <p role="alert" className="text-sm text-dim">
+                      {indexState.needsSignIn
+                        ? "Search is unavailable. Your session may have expired. Sign in to continue, or try again."
+                        : "Search is unavailable right now. The catalog could not be loaded."}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <button type="button" onClick={retry} className="rounded-lg border border-line px-3 py-2 text-sm font-medium text-fg hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand">
+                        Try again
+                      </button>
+                      {indexState.needsSignIn && (
+                        <Link href={signInHref()} prefetch={false} className="rounded-lg px-3 py-2 text-sm font-medium text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand">
+                          Sign in
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                )}
                 {index && !terms.length && (
                   <div className="p-6 text-center">
                     <p className="text-sm font-medium">Search 7,400+ components, prompts, subagents and rules</p>
