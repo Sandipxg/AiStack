@@ -3,12 +3,13 @@
 import { ArrowRight, CornerDownLeft, Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import type { SearchEntry } from "@/content";
 import { KINDS } from "@/content/taxonomy";
 import type { Kind } from "@/content/types";
 import { Icon } from "@/lib/icons";
+import { restoreFocusToOpener } from "@/lib/restore-focus.mjs";
 import { cn } from "@/lib/utils";
+import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { SearchShortcut } from "./search-shortcut";
 
 const KIND_STYLE: Record<Kind, string> = {
@@ -64,21 +65,26 @@ export function CommandPalette() {
   const [index, setIndex] = useState<SearchEntry[] | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const router = useRouter();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setOpen((o) => !o);
+        if (!open) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        setOpen(!open);
       } else if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target)) {
         e.preventDefault();
-        setOpen(true);
+        if (!open) {
+          opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          setOpen(true);
+        }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -132,10 +138,19 @@ export function CommandPalette() {
   const total = Object.values(totals).reduce((a, b) => a + b, 0);
 
   return (
-    <>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) setOpen(true);
+        else close();
+      }}
+    >
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={(event) => {
+          opener.current = event.currentTarget;
+          setOpen(true);
+        }}
         aria-label="Search"
         className="flex size-9 items-center justify-center rounded-lg text-dim hover:bg-surface-2 hover:text-fg md:hidden"
       >
@@ -143,7 +158,10 @@ export function CommandPalette() {
       </button>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={(event) => {
+          opener.current = event.currentTarget;
+          setOpen(true);
+        }}
         className="hidden h-10 w-full items-center gap-2.5 rounded-xl border border-line bg-surface-2/70 px-3.5 text-sm text-subtle shadow-sm transition hover:border-subtle hover:bg-surface md:flex"
       >
         <Search className="size-4" />
@@ -151,176 +169,175 @@ export function CommandPalette() {
         <SearchShortcut kbd />
       </button>
 
-      {open &&
-        createPortal(
-          <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-3 pt-[8vh] backdrop-blur-sm sm:p-4 sm:pt-[10vh]" onMouseDown={close}>
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Search"
-              className="flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
-              onMouseDown={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center gap-3 border-b border-line px-4">
-                <Search className="size-5 text-brand" />
-                <input
-                  ref={input}
-                  value={q}
-                  onChange={(e) => {
-                    setQ(e.target.value);
-                    setActive(0);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") close();
-                    else if (e.key === "ArrowDown") {
-                      e.preventDefault();
-                      setActive((a) => Math.min(a + 1, flat.length));
-                    } else if (e.key === "ArrowUp") {
-                      e.preventDefault();
-                      setActive((a) => Math.max(a - 1, 0));
-                    } else if (e.key === "Enter") {
-                      if (flat[active]) go(flat[active]);
-                      else if (q.trim()) seeAll();
-                    }
-                  }}
-                  placeholder="What are you building?"
-                  role="combobox"
-                  aria-expanded="true"
-                  aria-controls="palette-results"
-                  aria-activedescendant={flat[active] ? `pr-${active}` : undefined}
-                  className="h-14 flex-1 bg-transparent text-base outline-none placeholder:text-subtle"
-                />
-                {q && (
-                  <button onClick={() => setQ("")} aria-label="Clear" className="rounded-md p-1 text-subtle hover:text-fg">
-                    <X className="size-4" />
-                  </button>
+      {open && (
+        <DialogContent
+          aria-modal="true"
+          showCloseButton={false}
+          overlayClassName="backdrop-blur-sm"
+          onCloseAutoFocus={(event) => {
+            restoreFocusToOpener(event, opener.current);
+            opener.current = null;
+          }}
+          className="fixed left-1/2 top-[8vh] z-50 flex max-h-[80vh] w-[calc(100%-1.5rem)] max-w-2xl sm:max-w-2xl -translate-x-1/2 translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl border border-line bg-surface p-0 shadow-2xl outline-none sm:top-[10vh] sm:w-[calc(100%-2rem)]"
+        >
+          <DialogTitle className="sr-only">Search</DialogTitle>
+          <div className="flex items-center gap-3 border-b border-line px-4">
+            <Search className="size-5 text-brand" />
+            <input
+              ref={input}
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setActive(0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setActive((a) => Math.min(a + 1, flat.length));
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setActive((a) => Math.max(a - 1, 0));
+                } else if (e.key === "Enter") {
+                  if (flat[active]) go(flat[active]);
+                  else if (q.trim()) seeAll();
+                }
+              }}
+              placeholder="What are you building?"
+              role="combobox"
+              aria-expanded="true"
+              aria-controls="palette-results"
+              aria-activedescendant={flat[active] ? `pr-${active}` : undefined}
+              className="h-14 flex-1 bg-transparent text-base outline-none placeholder:text-subtle"
+            />
+            {q && (
+              <button onClick={() => setQ("")} aria-label="Clear" className="rounded-md p-1 text-subtle hover:text-fg">
+                <X className="size-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="scrollbar-thin flex gap-1 overflow-x-auto border-b border-line px-3 py-2" role="tablist" aria-label="Filter by type">
+            {[{ id: "all" as const, name: "All" }, ...KINDS].map((k) => (
+              <button
+                key={k.id}
+                role="tab"
+                aria-selected={kind === k.id}
+                onClick={() => {
+                  setKind(k.id);
+                  setActive(0);
+                  input.current?.focus();
+                }}
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition",
+                  kind === k.id ? "bg-fg text-bg" : "text-dim hover:bg-surface-2 hover:text-fg",
                 )}
-              </div>
+              >
+                {k.name}
+                {terms.length > 0 && (
+                  <span className={cn("tabular-nums", kind === k.id ? "opacity-70" : "text-subtle")}>
+                    {k.id === "all" ? total : (totals[k.id] ?? 0)}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
 
-              <div className="scrollbar-thin flex gap-1 overflow-x-auto border-b border-line px-3 py-2" role="tablist" aria-label="Filter by type">
-                {[{ id: "all" as const, name: "All" }, ...KINDS].map((k) => (
-                  <button
-                    key={k.id}
-                    role="tab"
-                    aria-selected={kind === k.id}
-                    onClick={() => {
-                      setKind(k.id);
-                      setActive(0);
-                      input.current?.focus();
-                    }}
-                    className={cn(
-                      "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition",
-                      kind === k.id ? "bg-fg text-bg" : "text-dim hover:bg-surface-2 hover:text-fg",
-                    )}
-                  >
-                    {k.name}
-                    {terms.length > 0 && (
-                      <span className={cn("tabular-nums", kind === k.id ? "opacity-70" : "text-subtle")}>
-                        {k.id === "all" ? total : (totals[k.id] ?? 0)}
-                      </span>
-                    )}
-                  </button>
-                ))}
+          <div ref={list} id="palette-results" role="listbox" className="scrollbar-thin flex-1 overflow-y-auto p-2">
+            {!index && <p className="p-8 text-center text-sm text-dim">Loading the catalog…</p>}
+            {index && !terms.length && (
+              <div className="p-6 text-center">
+                <p className="text-sm font-medium">Search 7,400+ components, prompts, subagents and rules</p>
+                <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+                  {["approval card", "marquee", "code review", "next.js", "typescript", "loader"].map((s) => (
+                    <button
+                      key={s}
+                      onClick={() => setQ(s)}
+                      className="rounded-full border border-line px-3 py-1 text-xs text-dim hover:border-brand hover:text-brand"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
               </div>
-
-              <div ref={list} id="palette-results" role="listbox" className="scrollbar-thin flex-1 overflow-y-auto p-2">
-                {!index && <p className="p-8 text-center text-sm text-dim">Loading the catalog…</p>}
-                {index && !terms.length && (
-                  <div className="p-6 text-center">
-                    <p className="text-sm font-medium">Search 7,400+ components, prompts, subagents and rules</p>
-                    <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-                      {["approval card", "marquee", "code review", "next.js", "typescript", "loader"].map((s) => (
-                        <button
-                          key={s}
-                          onClick={() => setQ(s)}
-                          className="rounded-full border border-line px-3 py-1 text-xs text-dim hover:border-brand hover:text-brand"
-                        >
-                          {s}
-                        </button>
-                      ))}
-                    </div>
+            )}
+            {index && terms.length > 0 && flat.length === 0 && (
+              <p className="p-8 text-center text-sm text-dim">
+                Nothing matches “{q}”{kind !== "all" ? ` in ${KINDS.find((k) => k.id === kind)?.name}` : ""}. Try fewer words.
+              </p>
+            )}
+            {groups.map((g) => {
+              const info = KINDS.find((k) => k.id === g.kind)!;
+              return (
+                <div key={g.kind} className="mb-2">
+                  <div className="flex items-center justify-between px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-subtle">
+                    <span>{info.name}</span>
+                    {kind === "all" && (totals[g.kind] ?? 0) > PER_GROUP && (
+                      <button onClick={() => setKind(g.kind)} className="normal-case tracking-normal text-brand hover:underline">
+                        All {totals[g.kind]} →
+                      </button>
+                    )}
                   </div>
-                )}
-                {index && terms.length > 0 && flat.length === 0 && (
-                  <p className="p-8 text-center text-sm text-dim">
-                    Nothing matches “{q}”{kind !== "all" ? ` in ${KINDS.find((k) => k.id === kind)?.name}` : ""}. Try fewer words.
-                  </p>
-                )}
-                {groups.map((g) => {
-                  const info = KINDS.find((k) => k.id === g.kind)!;
-                  return (
-                    <div key={g.kind} className="mb-2">
-                      <div className="flex items-center justify-between px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-subtle">
-                        <span>{info.name}</span>
-                        {kind === "all" && (totals[g.kind] ?? 0) > PER_GROUP && (
-                          <button onClick={() => setKind(g.kind)} className="normal-case tracking-normal text-brand hover:underline">
-                            All {totals[g.kind]} →
-                          </button>
-                        )}
+                  {g.items.map((e) => {
+                    const i = flat.indexOf(e);
+                    return (
+                      <div
+                        key={`${e.k}/${e.s}`}
+                        id={`pr-${i}`}
+                        data-index={i}
+                        role="option"
+                        aria-selected={i === active}
+                        onMouseMove={() => setActive(i)}
+                        onClick={() => go(e)}
+                        className={cn("flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2", i === active && "bg-surface-2")}
+                      >
+                        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", KIND_STYLE[e.k])}>
+                          <Icon name={info.icon} className="size-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold">
+                            <Highlight text={e.t} terms={terms} />
+                          </span>
+                          <span className="block truncate text-xs text-dim">
+                            <span className="font-medium text-fg/70">{e.c}</span> · <Highlight text={e.d} terms={terms} />
+                          </span>
+                        </span>
+                        {i === active ? <CornerDownLeft className="size-4 shrink-0 text-subtle" /> : null}
                       </div>
-                      {g.items.map((e) => {
-                        const i = flat.indexOf(e);
-                        return (
-                          <div
-                            key={`${e.k}/${e.s}`}
-                            id={`pr-${i}`}
-                            data-index={i}
-                            role="option"
-                            aria-selected={i === active}
-                            onMouseMove={() => setActive(i)}
-                            onClick={() => go(e)}
-                            className={cn("flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2", i === active && "bg-surface-2")}
-                          >
-                            <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", KIND_STYLE[e.k])}>
-                              <Icon name={info.icon} className="size-4" />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-semibold">
-                                <Highlight text={e.t} terms={terms} />
-                              </span>
-                              <span className="block truncate text-xs text-dim">
-                                <span className="font-medium text-fg/70">{e.c}</span> · <Highlight text={e.d} terms={terms} />
-                              </span>
-                            </span>
-                            {i === active ? <CornerDownLeft className="size-4 shrink-0 text-subtle" /> : null}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-                {terms.length > 0 && flat.length > 0 && (
-                  <button
-                    data-index={flat.length}
-                    onMouseMove={() => setActive(flat.length)}
-                    onClick={seeAll}
-                    className={cn(
-                      "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium text-brand",
-                      active === flat.length && "bg-surface-2",
-                    )}
-                  >
-                    See all {total} results with previews
-                    <ArrowRight className="size-4" />
-                  </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+            {terms.length > 0 && flat.length > 0 && (
+              <button
+                data-index={flat.length}
+                onMouseMove={() => setActive(flat.length)}
+                onClick={seeAll}
+                className={cn(
+                  "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium text-brand",
+                  active === flat.length && "bg-surface-2",
                 )}
-              </div>
+              >
+                See all {total} results with previews
+                <ArrowRight className="size-4" />
+              </button>
+            )}
+          </div>
 
-              <div className="flex items-center gap-4 border-t border-line px-4 py-2 text-[11px] text-subtle">
-                <span>
-                  <kbd className="font-mono">↑↓</kbd> navigate
-                </span>
-                <span>
-                  <kbd className="font-mono">↵</kbd> open
-                </span>
-                <span>
-                  <kbd className="font-mono">esc</kbd> close
-                </span>
-                <span className="ml-auto hidden sm:inline">Tip: press / anywhere to search</span>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
-    </>
+          <div className="flex items-center gap-4 border-t border-line px-4 py-2 text-[11px] text-subtle">
+            <span>
+              <kbd className="font-mono">↑↓</kbd> navigate
+            </span>
+            <span>
+              <kbd className="font-mono">↵</kbd> open
+            </span>
+            <span>
+              <kbd className="font-mono">esc</kbd> close
+            </span>
+            <span className="ml-auto hidden sm:inline">Tip: press / anywhere to search</span>
+          </div>
+        </DialogContent>
+      )}
+    </Dialog>
   );
 }

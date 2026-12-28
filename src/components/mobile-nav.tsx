@@ -2,8 +2,9 @@
 
 import { Menu, X } from "lucide-react";
 import { NavLink } from "./nav-link";
-import { useState } from "react";
-import { createPortal } from "react-dom";
+import { useRef, useState } from "react";
+import { restoreFocusToOpener } from "@/lib/restore-focus.mjs";
+import { Sheet, SheetClose, SheetContent, SheetTitle } from "./ui/sheet";
 
 const LINKS = [
   ["/home", "Home"],
@@ -17,25 +18,38 @@ const LINKS = [
 
 export function MobileNav() {
   const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+
   return (
-    <div className="lg:hidden">
-      <button onClick={() => setOpen(true)} aria-label="Open menu" className="flex size-9 items-center justify-center rounded-lg hover:bg-surface-2">
-        <Menu className="size-5" />
-      </button>
-      {open &&
-        createPortal(
-        <div className="fixed inset-0 z-50 bg-black/40" onClick={() => setOpen(false)}>
-          <nav
-            aria-label="Mobile"
-            className="h-full w-72 overflow-y-auto bg-surface p-4 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-center justify-between">
-              <span className="font-bold">AiStack</span>
-              <button onClick={() => setOpen(false)} aria-label="Close menu" className="rounded-lg p-1.5 hover:bg-surface-2">
+    <Sheet open={open} onOpenChange={setOpen}>
+      <div className="lg:hidden">
+        <button
+          ref={opener}
+          onClick={() => setOpen(true)}
+          aria-label="Open menu"
+          className="flex size-9 items-center justify-center rounded-lg hover:bg-surface-2"
+        >
+          <Menu className="size-5" />
+        </button>
+      </div>
+      {open && (
+        <SheetContent
+          side="left"
+          aria-modal="true"
+          showCloseButton={false}
+          overlayClassName="bg-black/40"
+          onCloseAutoFocus={(event) => restoreFocusToOpener(event, opener.current)}
+          className="h-full w-72 gap-0 overflow-y-auto border-r-0 bg-surface p-4 shadow-xl"
+        >
+          <div className="mb-4 flex items-center justify-between">
+            <SheetTitle className="font-bold">AiStack</SheetTitle>
+            <SheetClose asChild>
+              <button aria-label="Close menu" className="rounded-lg p-1.5 hover:bg-surface-2">
                 <X className="size-5" />
               </button>
-            </div>
+            </SheetClose>
+          </div>
+          <nav aria-label="Mobile">
             <ul className="space-y-1">
               {LINKS.map(([href, label]) => (
                 <li key={href}>
@@ -46,9 +60,8 @@ export function MobileNav() {
               ))}
             </ul>
           </nav>
-        </div>,
-          document.body,
-        )}
-    </div>
+        </SheetContent>
+      )}
+    </Sheet>
   );
 }
