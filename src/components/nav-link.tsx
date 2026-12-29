@@ -31,7 +31,7 @@ export function NavLink({
       href={href}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={cn(className, active && "bg-brand-soft font-semibold text-brand")}
+      className={cn(className, active && "bg-brand-soft font-semibold text-brand-text")}
     >
       {children}
     </Link>

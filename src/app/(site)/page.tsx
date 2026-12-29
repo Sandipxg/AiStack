@@ -325,7 +325,7 @@ export default async function LandingPage() {
 function SectionHeading({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
     <div className="mx-auto max-w-2xl text-center">
-      <p className="text-sm font-semibold uppercase tracking-wider text-brand">{eyebrow}</p>
+      <p className="text-sm font-semibold uppercase tracking-wider text-brand-text">{eyebrow}</p>
       <h2 className="mt-3 text-balance text-4xl font-black tracking-tight sm:text-5xl">{title}</h2>
     </div>
   );
