@@ -12,6 +12,7 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
+import { KINDS as TAXONOMY } from "../src/content/taxonomy.ts";
 
 const root = join(import.meta.dirname, "..");
 const src = join(root, "src");
@@ -58,6 +59,71 @@ for (const path of walk(join(src, "content/docs"), ".md")) docs[basename(path, "
 /* ---------- pack data ---------- */
 
 const KINDS = ["components", "prompts", "agents", "rules"];
+/* ---------- pack data checks (rules: docs/IMPORT_SPEC.md) ---------- */
+
+const REQUIRED: Record<string, string[]> = {
+  components: [],
+  prompts: ["prompt"],
+  agents: ["content"],
+  rules: ["content", "filename"],
+};
+const problems: string[] = [];
+const filled = (v: unknown) => typeof v === "string" && v.trim() !== "";
+
+if (!existsSync(join(root, "third-party/kit.LICENSE.txt"))) {
+  problems.push("src/content/data/ui-kit.json: all items: missing licence file third-party/kit.LICENSE.txt");
+}
+
+for (const kind of KINDS) {
+  const categories = new Set(TAXONOMY.find((k) => k.id === kind)?.categories.map((c) => c.id));
+  const seen = new Map<string, string>(); // slug -> file that used it first
+  if (kind === "components") {
+    for (const it of JSON.parse(readFileSync(join(src, "content/data/ui-kit.json"), "utf8"))) seen.set(it.slug, "src/content/data/ui-kit.json");
+  }
+  // AiStack originals are written in TypeScript, so their slugs are read from the source text.
+  if (kind === "components" || kind === "prompts") {
+    const own = readFileSync(join(src, `content/${kind}.ts`), "utf8");
+    for (const m of own.matchAll(/\bslug: "([^"]+)"/g)) seen.set(m[1], `src/content/${kind}.ts`);
+  }
+  for (const path of walk(join(src, "content/data", kind), ".json")) {
+    const file = relative(root, path);
+    const licence = `third-party/${basename(path, ".json")}.LICENSE.txt`;
+    if (!existsSync(join(root, licence))) problems.push(`${file}: all items: missing licence file ${licence}`);
+    let items: unknown;
+    try {
+      items = JSON.parse(readFileSync(path, "utf8"));
+    } catch (e) {
+      problems.push(`${file}: whole file: invalid JSON (${(e as Error).message})`);
+      continue;
+    }
+    if (!Array.isArray(items)) {
+      problems.push(`${file}: whole file: expected an array of items`);
+      continue;
+    }
+    items.forEach((raw, i) => {
+      const it = (raw ?? {}) as Record<string, unknown>;
+      const where = `${file}: ${filled(it.slug) ? it.slug : `item #${i + 1}`}`;
+      const required = ["slug", "title", "summary", "category", ...REQUIRED[kind]];
+      if (it.html != null) required.push("html", "cssCode");
+      for (const field of required) if (!filled(it[field])) problems.push(`${where}: missing required field "${field}"`);
+      if (!Array.isArray(it.tags) || it.tags.length === 0) problems.push(`${where}: missing required field "tags"`);
+      if (filled(it.category) && !categories.has(it.category as string)) problems.push(`${where}: unknown category "${it.category}"`);
+      const origin = it.origin as Record<string, unknown> | undefined;
+      if (!origin) problems.push(`${where}: missing "origin"`);
+      else for (const field of ["repo", "license"]) if (!filled(origin[field])) problems.push(`${where}: missing required field "origin.${field}"`);
+      if (filled(it.slug)) {
+        const first = seen.get(it.slug as string);
+        if (first) problems.push(`${where}: repeated slug, already used in ${first}`);
+        else seen.set(it.slug as string, file);
+      }
+    });
+  }
+}
+if (problems.length) {
+  console.error(`registry: ${problems.length} problem(s) in pack data:\n  ${problems.join("\n  ")}`);
+  process.exit(1);
+}
+
 const packImports: string[] = [];
 const packExports: string[] = [];
 const componentItems: { slug: string; cssVars?: Record<string, Record<string, string>>; css?: Record<string, unknown> }[] = [];
