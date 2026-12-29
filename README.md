@@ -73,6 +73,7 @@ Stack: Next.js 16 (App Router, Cache Components), React 19, TypeScript (strict),
   ```bash
   claude mcp add --transport http aistack https://<your-domain>/api/mcp
   ```
+  Requests must use JSON-RPC 2.0. Batches accept 1–20 messages; empty or oversized batches and invalid request envelopes return `-32600`. Unknown or missing tool names return `-32602`; argument validation and other tool-level errors for known tools remain `isError: true` results. Run the offline protocol regression tests with `node --test src/lib/mcp.test.mjs`.
 - **shadcn registry** for AiStack components: `npx shadcn@latest add https://<your-domain>/r/<name>.json`
 - **llms.txt**: `/llms.txt` states the usage policy for AI systems (no scraping, no training) and how agents may connect.
 
