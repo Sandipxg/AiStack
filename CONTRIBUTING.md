@@ -73,7 +73,7 @@ To add content, follow [docs/IMPORT_SPEC.md](docs/IMPORT_SPEC.md). Only import w
 ## 5. Before you open a pull request
 
 ```bash
-pnpm lint && pnpm typecheck && pnpm build
+pnpm lint && pnpm typecheck && pnpm build && pnpm test
 ```
 
 Then:

@@ -67,8 +67,8 @@ for (const kind of KINDS) {
   files.forEach((path, i) => {
     const id = `${kind.replace(/\W/g, "_")}_${i}`;
     const data = JSON.parse(readFileSync(path, "utf8")); // fail early on invalid JSON
-    const importPath = path;
-    packImports.push(`import ${id} from "@/${relative(src, importPath)}";`);
+    const importPath = relative(src, path).split("\\").join("/");
+    packImports.push(`import ${id} from "@/${importPath}";`);
     ids.push(id);
     if (kind === "components") componentItems.push(...data);
   });
