@@ -7,22 +7,30 @@
  * @param {() => void} close
  */
 export function listenForMenuDismiss(doc, container, trigger, close) {
+  let active = true;
+  const cleanup = () => {
+    active = false;
+    doc.removeEventListener("mousedown", onMouseDown);
+    doc.removeEventListener("keydown", onKeyDown);
+  };
+  const dismiss = () => {
+    if (!active) return false;
+    cleanup();
+    close();
+    return true;
+  };
   const onMouseDown = (/** @type {MouseEvent} */ event) => {
     if (container && event.target instanceof Node && !container.contains(event.target)) {
-      close();
+      dismiss();
     }
   };
   const onKeyDown = (/** @type {KeyboardEvent} */ event) => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
+    if (!active || event.key !== "Escape" || event.defaultPrevented) return;
     event.preventDefault();
-    close();
-    trigger?.focus();
+    if (dismiss()) trigger?.focus();
   };
 
   doc.addEventListener("mousedown", onMouseDown);
   doc.addEventListener("keydown", onKeyDown);
-  return () => {
-    doc.removeEventListener("mousedown", onMouseDown);
-    doc.removeEventListener("keydown", onKeyDown);
-  };
+  return cleanup;
 }

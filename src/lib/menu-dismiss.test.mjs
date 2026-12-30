@@ -68,3 +68,21 @@ test("other keys and already handled Escape leave the menu open", () => {
   assert.equal(f.focused(), 0);
   f.cleanup();
 });
+
+test("a dismissed or unmounted menu cannot steal focus on a later Escape", () => {
+  const f = fixture();
+  const onKeyDown = f.handlers.get("keydown");
+  const escape = { key: "Escape", defaultPrevented: false, preventDefault() {} };
+  onKeyDown(escape);
+  onKeyDown(escape);
+  assert.equal(f.closed(), 1);
+  assert.equal(f.focused(), 1);
+  assert.equal(f.handlers.size, 0);
+
+  const unmounted = fixture();
+  const staleHandler = unmounted.handlers.get("keydown");
+  unmounted.cleanup();
+  staleHandler(escape);
+  assert.equal(unmounted.closed(), 0);
+  assert.equal(unmounted.focused(), 0);
+});

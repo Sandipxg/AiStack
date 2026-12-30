@@ -33,8 +33,8 @@ const CHANNELS: Channel[] = [
   { id: "x", label: "Post on X", icon: X_ICON, href: (u, t) => `https://x.com/intent/post?text=${encodeURIComponent(t)}&url=${encodeURIComponent(u)}` },
   { id: "linkedin", label: "Share on LinkedIn", icon: LINKEDIN_ICON, href: (u) => `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(u)}` },
   { id: "whatsapp", label: "Send on WhatsApp", icon: WHATSAPP_ICON, href: (u, t) => `https://wa.me/?text=${encodeURIComponent(`${t}\n${u}`)}` },
-  { id: "reddit", label: "Share on Reddit", icon: REDDIT_ICON, href: (u, _t, title) => `https://www.reddit.com/submit?url=${encodeURIComponent(u)}&title=${encodeURIComponent(`${title} Â· AiStack`)}` },
-  { id: "email", label: "Send by email", icon: <Mail className="size-4" />, href: (u, t, title) => `mailto:?subject=${encodeURIComponent(`${title} Â· AiStack`)}&body=${encodeURIComponent(`${t}\n\n${u}`)}` },
+  { id: "reddit", label: "Share on Reddit", icon: REDDIT_ICON, href: (u, _t, title) => `https://www.reddit.com/submit?url=${encodeURIComponent(u)}&title=${encodeURIComponent(`${title} · AiStack`)}` },
+  { id: "email", label: "Send by email", icon: <Mail className="size-4" />, href: (u, t, title) => `mailto:?subject=${encodeURIComponent(`${title} · AiStack`)}&body=${encodeURIComponent(`${t}\n\n${u}`)}` },
 ];
 
 /**
@@ -89,7 +89,7 @@ export function ShareButton({
     e.stopPropagation();
     const coarse = window.matchMedia("(pointer: coarse)").matches;
     if (coarse && navigator.share) {
-      await navigator.share({ title: `${title} Â· AiStack`, text, url: shareUrl(path, "native") }).catch(() => {});
+      await navigator.share({ title: `${title} · AiStack`, text, url: shareUrl(path, "native") }).catch(() => {});
       return;
     }
     if (mode === "quick") {
