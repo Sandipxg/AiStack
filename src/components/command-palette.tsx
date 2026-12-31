@@ -132,8 +132,8 @@ export function CommandPalette() {
     if (typeof Worker !== "undefined") {
       let worker = workerRef.current;
       if (!worker) {
-        worker = new Worker(new URL("@/lib/search-palette.worker.ts", import.meta.url), { type: "module" });
-        worker.onmessage = (event: MessageEvent<SearchWorkerResponse>) => {
+        const instance = new Worker(new URL("@/lib/search-palette.worker.ts", import.meta.url), { type: "module" });
+        instance.onmessage = (event: MessageEvent<SearchWorkerResponse>) => {
           const message = event.data;
           if (message.type === "ready") {
             setIndexState({ status: "ready" });
@@ -147,17 +147,22 @@ export function CommandPalette() {
             });
           }
         };
-        worker.onerror = () => {
+        instance.onerror = () => {
+          if (workerRef.current === instance) {
+            instance.terminate();
+            workerRef.current = null;
+          }
           setIndexState((prev) => (prev.status === "loading" ? { status: "error", needsSignIn: false } : prev));
         };
-        workerRef.current = worker;
+        worker = instance;
+        workerRef.current = instance;
       }
 
       const loadMessage: SearchWorkerRequest = { type: "load" };
       worker.postMessage(loadMessage);
       return () => {
         const abortMessage: SearchWorkerRequest = { type: "abort-load" };
-        worker.postMessage(abortMessage);
+        workerRef.current?.postMessage(abortMessage);
       };
     }
 

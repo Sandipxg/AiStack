@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
-import type { SearchEntry } from "@/content";
+import { searchIndex } from "@/content";
 import { getCatalog } from "@/content/catalog";
-import { getKind } from "@/content/taxonomy";
 import { matchesIfNoneMatch } from "@/lib/search-index-cache";
 
 type CachedIndex = {
@@ -16,14 +15,7 @@ async function getSerializedIndex(): Promise<CachedIndex> {
   const catalog = await getCatalog();
   if (cached?.ref === catalog.all) return cached;
 
-  const entries: SearchEntry[] = catalog.all.map((r) => ({
-    k: r.kind,
-    s: r.slug,
-    t: r.title,
-    d: r.summary.slice(0, 90),
-    c: getKind(r.kind)?.categories.find((c) => c.id === r.category)?.name ?? r.category,
-  }));
-  const body = JSON.stringify(entries);
+  const body = JSON.stringify(await searchIndex());
   const etag = `"${createHash("sha256").update(body).digest("base64url").slice(0, 16)}"`;
   cached = { ref: catalog.all, body, etag };
   return cached;
