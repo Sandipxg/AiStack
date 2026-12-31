@@ -25,7 +25,6 @@ import { LivePreview } from "@/components/live-preview";
 import { HtmlPreview } from "@/components/html-preview";
 import { agentInstall } from "@/content/agents";
 import { ruleInstall } from "@/content/rules";
-import { PageShell } from "@/components/page-shell";
 import { BackButton } from "@/components/back-button";
 import { SaveButton } from "@/components/save-button";
 import { LikeButton } from "@/components/like-button";
@@ -78,7 +77,7 @@ export default async function ResourcePage({ params }: PageProps<"/[kind]/[slug]
     .map((r) => toCard(r));
 
   return (
-    <PageShell>
+    <>
       <ItemTracker kind={r.kind} slug={r.slug} />
       <div className="grid gap-4 xl:grid-cols-[1fr_300px]">
         <article className="min-w-0 space-y-4">
@@ -126,7 +125,7 @@ export default async function ResourcePage({ params }: PageProps<"/[kind]/[slug]
           </div>
         </section>
       )}
-    </PageShell>
+    </>
   );
 }
 

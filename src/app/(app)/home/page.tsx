@@ -7,7 +7,6 @@ import { COLLECTIONS, collectionItems } from "@/content/collections";
 import { CopyButton } from "@/components/copy-button";
 import { Greeting } from "@/components/greeting";
 import { GlowPanel } from "@/components/glow-panel";
-import { PageShell } from "@/components/page-shell";
 import { ResourceCard } from "@/components/resource-card";
 import { Icon } from "@/lib/icons";
 import { SITE } from "@/lib/utils";
@@ -25,7 +24,7 @@ export default async function HomePage() {
   const mcpCommand = `claude mcp add --transport http aistack ${SITE.url}/api/mcp`;
 
   return (
-    <PageShell>
+    <>
       <GlowPanel className="mb-8 rounded-2xl border border-line bg-surface p-6 sm:p-8">
         <Greeting />
         <p className="mt-2 text-dim lg:whitespace-nowrap">
@@ -124,6 +123,6 @@ export default async function HomePage() {
           </div>
         </section>
       </div>
-    </PageShell>
+    </>
   );
 }
