@@ -9,7 +9,15 @@ import { KINDS } from "@/content/taxonomy";
 import type { Kind } from "@/content/types";
 import { Icon } from "@/lib/icons";
 import { restoreFocusToOpener } from "@/lib/restore-focus.mjs";
-import { prepareQuery, scoreSearchItem } from "@/lib/search-rank";
+import {
+  buildIndexedEntries,
+  isSearchIndex,
+  rankPaletteEntries,
+  type IndexedSearchEntry,
+  type PaletteGroup,
+} from "@/lib/search-palette-rank";
+import type { SearchWorkerRequest, SearchWorkerResponse } from "@/lib/search-palette.worker";
+import { prepareQuery } from "@/lib/search-rank";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { SearchShortcut } from "./search-shortcut";
@@ -21,21 +29,19 @@ const KIND_STYLE: Record<Kind, string> = {
   rules: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
 };
 
-const PER_GROUP = 5;
-
 type IndexState =
   | { status: "loading" }
-  | { status: "ready"; entries: SearchEntry[] }
+  | { status: "ready" }
   | { status: "error"; needsSignIn: boolean };
 
-function isSearchIndex(value: unknown): value is SearchEntry[] {
-  return Array.isArray(value) && value.every((entry: unknown) => {
-    if (!entry || typeof entry !== "object") return false;
-    const e = entry as Partial<SearchEntry>;
-    return KINDS.some((k) => k.id === e.k) &&
-      typeof e.s === "string" && typeof e.t === "string" && typeof e.d === "string" && typeof e.c === "string";
-  });
-}
+type SearchResultState = {
+  key: string;
+  groups: PaletteGroup[];
+  totals: Record<string, number>;
+};
+
+const PER_GROUP = 5;
+const EMPTY_RESULT: SearchResultState = { key: "", groups: [], totals: {} };
 
 /** Use the current local page, never an absolute or protocol-relative redirect. */
 function signInHref() {
@@ -77,11 +83,16 @@ export function CommandPalette() {
   const [kind, setKind] = useState<Kind | "all">("all");
   const [active, setActive] = useState(0);
   const [indexState, setIndexState] = useState<IndexState>({ status: "loading" });
-  const index = indexState.status === "ready" ? indexState.entries : null;
+  const [fallbackEntries, setFallbackEntries] = useState<IndexedSearchEntry[] | null>(null);
+  const [searchResult, setSearchResult] = useState<SearchResultState>(EMPTY_RESULT);
+  const isReady = indexState.status === "ready";
 
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const workerRef = useRef<Worker | null>(null);
+  const requestIdRef = useRef(0);
+  const latestKeyRef = useRef("");
   const router = useRouter();
 
   useEffect(() => {
@@ -109,12 +120,55 @@ export function CommandPalette() {
   }, [open]);
 
   useEffect(() => {
-    if (!open || indexState.status !== "loading") return;
-    const controller = new AbortController();
+    return () => {
+      workerRef.current?.terminate();
+      workerRef.current = null;
+    };
+  }, []);
 
+  useEffect(() => {
+    if (!open || indexState.status !== "loading") return;
+
+    if (typeof Worker !== "undefined") {
+      let worker = workerRef.current;
+      if (!worker) {
+        worker = new Worker(new URL("@/lib/search-palette.worker.ts", import.meta.url), { type: "module" });
+        worker.onmessage = (event: MessageEvent<SearchWorkerResponse>) => {
+          const message = event.data;
+          if (message.type === "ready") {
+            setIndexState({ status: "ready" });
+          } else if (message.type === "error") {
+            setIndexState({ status: "error", needsSignIn: message.needsSignIn });
+          } else if (message.type === "results" && message.requestId === requestIdRef.current) {
+            setSearchResult({
+              key: latestKeyRef.current,
+              groups: message.groups,
+              totals: message.totals,
+            });
+          }
+        };
+        worker.onerror = () => {
+          setIndexState((prev) => (prev.status === "loading" ? { status: "error", needsSignIn: false } : prev));
+        };
+        workerRef.current = worker;
+      }
+
+      const loadMessage: SearchWorkerRequest = { type: "load" };
+      worker.postMessage(loadMessage);
+      return () => {
+        const abortMessage: SearchWorkerRequest = { type: "abort-load" };
+        worker.postMessage(abortMessage);
+      };
+    }
+
+    // Fallback for environments without Web Worker support.
+    const controller = new AbortController();
     async function loadIndex() {
       try {
-        const response = await fetch("/search-index.json", { signal: controller.signal, cache: "no-store" });
+        const response = await fetch("/search-index.json", {
+          credentials: "same-origin",
+          signal: controller.signal,
+        });
         if (controller.signal.aborted) return;
         if (!response.ok) {
           setIndexState({ status: "error", needsSignIn: response.status === 401 });
@@ -122,7 +176,10 @@ export function CommandPalette() {
         }
         const data: unknown = await response.json();
         if (!isSearchIndex(data)) throw new Error("Invalid search index");
-        if (!controller.signal.aborted) setIndexState({ status: "ready", entries: data });
+        if (!controller.signal.aborted) {
+          setFallbackEntries(buildIndexedEntries(data));
+          setIndexState({ status: "ready" });
+        }
       } catch {
         if (!controller.signal.aborted) setIndexState({ status: "error", needsSignIn: false });
       }
@@ -134,27 +191,35 @@ export function CommandPalette() {
 
   const terms = useMemo(() => q.toLowerCase().split(/\s+/).filter(Boolean), [q]);
   const prepared = useMemo(() => prepareQuery(q), [q]);
+  const hasTerms = prepared.terms.length > 0;
+  const queryKey = `${q}\0${kind}`;
+
+  useEffect(() => {
+    if (!isReady || !hasTerms || fallbackEntries !== null) return;
+    const worker = workerRef.current;
+    if (!worker) return;
+    const requestId = ++requestIdRef.current;
+    latestKeyRef.current = queryKey;
+    const searchMessage: SearchWorkerRequest = { type: "search", requestId, query: q, kind };
+    worker.postMessage(searchMessage);
+  }, [isReady, hasTerms, fallbackEntries, q, kind, queryKey]);
+
+  const fallbackResult = useMemo(() => {
+    if (!fallbackEntries || !hasTerms) return EMPTY_RESULT;
+    const ranked = rankPaletteEntries(fallbackEntries, q, kind);
+    return { key: queryKey, groups: ranked.groups, totals: ranked.totals };
+  }, [fallbackEntries, hasTerms, q, kind, queryKey]);
 
   /** Results grouped by kind, best matches first; flat list for keyboard navigation. */
-  const { groups, flat, totals } = useMemo(() => {
-    const empty = { groups: [] as { kind: Kind; items: SearchEntry[] }[], flat: [] as SearchEntry[], totals: {} as Record<string, number> };
-    if (!index || !prepared.terms.length) return empty;
-    const hits: { e: SearchEntry; s: number }[] = [];
-    for (let i = 0; i < index.length; i++) {
-      const e = index[i];
-      if (kind !== "all" && e.k !== kind) continue;
-      const s = scoreSearchItem({ title: e.t, body: `${e.d} ${e.c}` }, prepared);
-      if (s > 0) hits.push({ e, s });
-    }
-    hits.sort((a, b) => b.s - a.s);
-    const ranked = hits.map((x) => x.e);
-    const totals: Record<string, number> = {};
-    for (const e of ranked) totals[e.k] = (totals[e.k] ?? 0) + 1;
-    const groups = KINDS.map((k) => ({ kind: k.id, items: ranked.filter((e) => e.k === k.id).slice(0, kind === "all" ? PER_GROUP : 30) })).filter(
-      (g) => g.items.length,
-    );
-    return { groups, flat: groups.flatMap((g) => g.items), totals };
-  }, [index, prepared, kind]);
+  const activeResult = !isReady || !hasTerms
+    ? EMPTY_RESULT
+    : fallbackEntries !== null
+      ? fallbackResult
+      : searchResult;
+  const isSettled = !hasTerms || fallbackEntries !== null || searchResult.key === queryKey;
+  const groups = activeResult.groups;
+  const totals = activeResult.totals;
+  const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
 
   useEffect(() => {
     list.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
@@ -240,15 +305,15 @@ export function CommandPalette() {
                 } else if (e.key === "ArrowUp") {
                   e.preventDefault();
                   setActive((a) => Math.max(a - 1, 0));
-                } else if (e.key === "Enter" && index) {
-                  if (flat[active]) go(flat[active]);
+                } else if (e.key === "Enter" && isReady) {
+                  if (isSettled && flat[active]) go(flat[active]);
                   else if (q.trim()) seeAll();
                 }
               }}
               placeholder="What are you building?"
               role="combobox"
-              aria-expanded={index !== null}
-              aria-controls={index ? "palette-results" : undefined}
+              aria-expanded={isReady}
+              aria-controls={isReady ? "palette-results" : undefined}
               aria-activedescendant={flat[active] ? `pr-${active}` : undefined}
               className="h-14 flex-1 bg-transparent text-base outline-none placeholder:text-subtle"
             />
@@ -276,7 +341,7 @@ export function CommandPalette() {
                 )}
               >
                 {k.name}
-                {index && terms.length > 0 && (
+                {isReady && terms.length > 0 && isSettled && (
                   <span className={cn("tabular-nums", kind === k.id ? "opacity-70" : "text-subtle")}>
                     {k.id === "all" ? total : (totals[k.id] ?? 0)}
                   </span>
@@ -286,10 +351,12 @@ export function CommandPalette() {
           </div>
 
               <p role="status" className="sr-only">
-                {indexState.status === "loading" ? "Loading the catalog…" : index &&
-                  (terms.length ? (total ? `${total} results found.` : "No results found.") : "Search catalog loaded.")}
+                {indexState.status === "loading" ? "Loading the catalog…" : isReady &&
+                  (terms.length
+                    ? (!isSettled ? "Searching…" : total ? `${total} results found.` : "No results found.")
+                    : "Search catalog loaded.")}
               </p>
-              <div ref={list} id="palette-results" role={index ? "listbox" : undefined} className="scrollbar-thin flex-1 overflow-y-auto p-2">
+              <div ref={list} id="palette-results" role={isReady ? "listbox" : undefined} className="scrollbar-thin flex-1 overflow-y-auto p-2">
                 {indexState.status === "loading" && <p className="p-8 text-center text-sm text-dim">Loading the catalog…</p>}
                 {indexState.status === "error" && (
                   <div className="space-y-3 p-6 text-center">
@@ -310,7 +377,7 @@ export function CommandPalette() {
                     </div>
                   </div>
                 )}
-            {index && !terms.length && (
+            {isReady && !terms.length && (
               <div className="p-6 text-center">
                 <p className="text-sm font-medium">Search 7,400+ components, prompts, subagents and rules</p>
                 <div className="mt-3 flex flex-wrap justify-center gap-1.5">
@@ -326,7 +393,7 @@ export function CommandPalette() {
                 </div>
               </div>
             )}
-            {index && terms.length > 0 && flat.length === 0 && (
+            {isReady && terms.length > 0 && isSettled && flat.length === 0 && (
               <p className="p-8 text-center text-sm text-dim">
                 Nothing matches “{q}”{kind !== "all" ? ` in ${KINDS.find((k) => k.id === kind)?.name}` : ""}. Try fewer words.
               </p>
