@@ -152,7 +152,7 @@ export function CommandPalette() {
             instance.terminate();
             workerRef.current = null;
           }
-          setIndexState((prev) => (prev.status === "loading" ? { status: "error", needsSignIn: false } : prev));
+          setIndexState({ status: "error", needsSignIn: false });
         };
         worker = instance;
         workerRef.current = instance;
