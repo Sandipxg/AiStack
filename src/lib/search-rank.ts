@@ -12,6 +12,17 @@ export interface SearchableItem {
   featured?: boolean;
 }
 
+export interface PrecomputedSearchItem {
+  title: string;
+  body: string;
+  titleWords: string[];
+  titleWordSet: Set<string>;
+  titleFuzzyByLen: Map<number, string[]>;
+  bodyWordSet: Set<string>;
+  bodyFuzzyByLen: Map<number, string[]>;
+  featured: boolean;
+}
+
 export interface PreparedQuery {
   raw: string;
   terms: string[];
@@ -88,6 +99,86 @@ function scoreTerm(title: string, body: string, term: string): number {
   return 0;
 }
 
+function groupFuzzyWords(wordSet: Set<string>): Map<number, string[]> {
+  const byLen = new Map<number, string[]>();
+  for (const w of wordSet) {
+    if (w.length < MIN_FUZZY_LENGTH - 1) continue;
+    let bucket = byLen.get(w.length);
+    if (!bucket) {
+      bucket = [];
+      byLen.set(w.length, bucket);
+    }
+    bucket.push(w);
+  }
+  return byLen;
+}
+
+function hasFuzzyWordInBuckets(byLen: Map<number, string[]>, term: string): boolean {
+  if (term.length < MIN_FUZZY_LENGTH) return false;
+  for (let len = term.length - 1; len <= term.length + 1; len++) {
+    const bucket = byLen.get(len);
+    if (!bucket) continue;
+    for (let i = 0; i < bucket.length; i++) {
+      if (withinOneEdit(bucket[i], term)) return true;
+    }
+  }
+  return false;
+}
+
+function finishScore(score: number, title: string, query: PreparedQuery, featured?: boolean): number {
+  if (title === query.raw) score += 50;
+  else if (title.startsWith(query.raw) && !/[a-z0-9]/.test(title[query.raw.length] ?? "")) score += 15;
+  if (featured) score += 0.5;
+  return score;
+}
+
+/** Precompute normalized fields and word indexes once per item for repeated searches. */
+export function prepareSearchItem(item: SearchableItem): PrecomputedSearchItem {
+  const title = item.title.toLowerCase();
+  const body = item.body.toLowerCase();
+  const titleWordSet = new Set(title.match(WORD_RE) ?? []);
+  const bodyWordSet = new Set(body.match(WORD_RE) ?? []);
+  return {
+    title,
+    body,
+    titleWords: [...titleWordSet],
+    titleWordSet,
+    titleFuzzyByLen: groupFuzzyWords(titleWordSet),
+    bodyWordSet,
+    bodyFuzzyByLen: groupFuzzyWords(bodyWordSet),
+    featured: Boolean(item.featured),
+  };
+}
+
+function scorePrecomputedTerm(item: PrecomputedSearchItem, term: string): number {
+  if (item.title.includes(term)) {
+    if (item.titleWordSet.has(term)) return 10;
+    for (let i = 0; i < item.titleWords.length; i++) {
+      if (item.titleWords[i].startsWith(term)) return 7;
+    }
+    return 4;
+  }
+  if (hasFuzzyWordInBuckets(item.titleFuzzyByLen, term)) return 5;
+  if (item.body.includes(term)) {
+    if (item.bodyWordSet.has(term)) return 3;
+    return 1.5;
+  }
+  if (hasFuzzyWordInBuckets(item.bodyFuzzyByLen, term)) return 1;
+  return 0;
+}
+
+/** Score a precomputed item against a prepared query. Exact match to `scoreSearchItem`. */
+export function scorePrecomputedItem(item: PrecomputedSearchItem, query: PreparedQuery): number {
+  if (!query.terms.length) return -1;
+  let score = 0;
+  for (let i = 0; i < query.terms.length; i++) {
+    const s = scorePrecomputedTerm(item, query.terms[i]);
+    if (s === 0) return -1;
+    score += s;
+  }
+  return finishScore(score, item.title, query, item.featured);
+}
+
 /** Score one item against a prepared query. Returns -1 when any term fails to match. */
 export function scoreSearchItem(item: SearchableItem, query: PreparedQuery): number {
   if (!query.terms.length) return -1;
@@ -99,8 +190,5 @@ export function scoreSearchItem(item: SearchableItem, query: PreparedQuery): num
     if (s === 0) return -1;
     score += s;
   }
-  if (title === query.raw) score += 50;
-  else if (title.startsWith(query.raw) && !/[a-z0-9]/.test(title[query.raw.length] ?? "")) score += 15;
-  if (item.featured) score += 0.5;
-  return score;
+  return finishScore(score, title, query, item.featured);
 }
