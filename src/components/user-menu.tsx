@@ -5,12 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { listenForMenuDismiss } from "@/lib/menu-dismiss.mjs";
 
 /** Avatar button with the signed-in user's menu. */
 export function UserMenu() {
   const { data, isPending } = authClient.useSession();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const router = useRouter();
   // Extra links for this account (if any) come from the server, never from this bundle.
   const [links, setLinks] = useState<{ href: string; label: string }[]>([]);
@@ -29,9 +31,7 @@ export function UserMenu() {
 
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    return listenForMenuDismiss(document, ref.current, triggerRef.current, () => setOpen(false));
   }, [open]);
 
   if (isPending) return <div className="size-9 animate-pulse rounded-full bg-surface-2" />;
@@ -49,6 +49,7 @@ export function UserMenu() {
   return (
     <div ref={ref} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"

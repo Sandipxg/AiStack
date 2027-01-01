@@ -3,6 +3,7 @@
 import { AlertCircle, Check, Link2, Mail, Share2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { shareText, shareUrl } from "@/lib/share";
+import { listenForMenuDismiss } from "@/lib/menu-dismiss.mjs";
 import { cn } from "@/lib/utils";
 
 type Channel = { id: string; label: string; href: (url: string, text: string, title: string) => string; icon: React.ReactNode };
@@ -61,6 +62,7 @@ export function ShareButton({
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<"idle" | "copied" | "error">("idle");
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const text = shareText(title, summary);
 
@@ -79,14 +81,7 @@ export function ShareButton({
 
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", esc);
-    };
+    return listenForMenuDismiss(document, ref.current, triggerRef.current, () => setOpen(false));
   }, [open]);
 
   async function onClick(e: React.MouseEvent) {
@@ -112,6 +107,7 @@ export function ShareButton({
   return (
     <div ref={ref} className={cn("relative", className)}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={onClick}
         aria-haspopup="menu"
