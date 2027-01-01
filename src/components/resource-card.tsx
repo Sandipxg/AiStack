@@ -7,7 +7,7 @@ import { SaveButton } from "./save-button";
 import { ShareButton } from "./share-button";
 
 /** Preview on top, then title, summary, and save / share actions. */
-export function ResourceCard({ item, className }: { item: CardData; className?: string }) {
+export function ResourceCard({ item, className, onRemove }: { item: CardData; className?: string; onRemove?: () => void }) {
   const href = `/${item.kind}/${item.slug}`;
   return (
     <article
@@ -28,7 +28,7 @@ export function ResourceCard({ item, className }: { item: CardData; className?: 
           <p className="mt-1 line-clamp-2 text-sm text-dim">{item.summary}</p>
         </div>
         <div className="relative z-10 -mr-1.5 -mt-1 flex shrink-0 items-center">
-          <SaveButton kind={item.kind} slug={item.slug} title={item.title} />
+          <SaveButton kind={item.kind} slug={item.slug} title={item.title} onRemove={onRemove} />
           <ShareButton path={href} title={item.title} summary={item.summary} mode="quick" />
         </div>
       </div>

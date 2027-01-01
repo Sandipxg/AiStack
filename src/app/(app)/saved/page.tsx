@@ -48,5 +48,5 @@ async function SavedList() {
       </div>
     );
   }
-  return <ResourceBrowser items={items.map((r) => toCard(r))} sources={[]} keepOrder />;
+  return <ResourceBrowser items={items.map((r) => toCard(r))} sources={[]} keepOrder savedMode />;
 }
