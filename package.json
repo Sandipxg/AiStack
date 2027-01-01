@@ -10,7 +10,9 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test:bot": "node --test .github/bot/test/*.test.cjs",
-    "test:overlays": "node --test src/lib/restore-focus.test.mjs"
+    "test:overlays": "node --test src/lib/restore-focus.test.mjs",
+    "db:up": "docker compose up -d --wait",
+    "db:seed": "node --env-file-if-exists=.env.local scripts/seed-db.mts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

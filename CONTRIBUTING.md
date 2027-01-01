@@ -26,11 +26,26 @@ cd aistack && pnpm install && pnpm dev
 
 Open http://localhost:3000/login and click **Continue without signing in (development only)**. No keys and no database needed.
 
-Likes, saves and the admin panel don't work in this mode. To work on those:
+Likes, saves and the admin panel don't work in this mode. To work on those with a local Postgres database (requires [Docker](https://www.docker.com/)):
 
-1. Copy `.env.example` to `.env.local`.
-2. Set `DATABASE_URL` to a Postgres database of your own, and load `db/schema.sql` into it.
-3. Set `BETTER_AUTH_SECRET` to a long random string, and add Google or GitHub OAuth keys.
+1. Copy `.env.example` to `.env.local` and set:
+   - `DATABASE_URL=postgresql://aistack:aistack@127.0.0.1:5432/aistack`
+   - `BETTER_AUTH_SECRET` to a long random string
+   - Google or GitHub OAuth keys (`GOOGLE_CLIENT_ID`/`SECRET` or `GITHUB_CLIENT_ID`/`SECRET`)
+   - Optionally `ADMIN_EMAIL` (matching your OAuth email) and `ADMIN_PIN` to unlock `/admin`
+2. Start Postgres (bound to `127.0.0.1:5432` only, with `db/schema.sql` loaded automatically on first start) and add sample users, likes, saves and activity:
+
+```bash
+pnpm db:up && pnpm db:seed
+```
+
+The seed script is safe to run multiple times and refuses non-local hosts. To reset the database and start fresh, run `docker compose down -v` and repeat step 2.
+
+Seeded accounts populate engagement counts and `/admin` views (sign in uses Google/GitHub OAuth). To open `/admin` with your own account, sign in once and run:
+
+```sql
+update "user" set "role" = 'admin' where email = '<your OAuth email>';
+```
 
 ## 3. Where things live
 
@@ -48,7 +63,8 @@ aistack/
 │   ├── lib/            sign-in, database, MCP and helpers
 │   └── proxy.ts        who can open which page
 ├── db/schema.sql       database tables
-├── scripts/            build step
+├── docker-compose.yml  local Postgres for development
+├── scripts/            build step and local database seed
 ├── third-party/        licences of imported content
 └── docs/               import guide, and how the maintainer bot works
 ```

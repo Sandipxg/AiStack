@@ -1,0 +1,23 @@
+# Local Postgres for developing likes, saves and the admin panel.
+# Reachable only from this machine (127.0.0.1). Local development only.
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aistack
+      POSTGRES_PASSWORD: aistack
+      POSTGRES_DB: aistack
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - aistack_pgdata:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aistack -d aistack"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  aistack_pgdata:
