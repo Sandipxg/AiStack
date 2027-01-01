@@ -15,7 +15,7 @@ interface EngagementState {
   status: "idle" | "loading" | "ready" | "signed-out" | "error";
   load: () => Promise<void>;
   toggleLike: (kind: Kind, slug: string) => Promise<void>;
-  toggleSave: (kind: Kind, slug: string) => Promise<void>;
+  toggleSave: (kind: Kind, slug: string, desired?: boolean) => Promise<boolean>;
 }
 
 function bump(counts: Counts, key: string, index: 0 | 1, delta: number): Counts {
@@ -53,7 +53,7 @@ export const useEngagement = create<EngagementState>((set, get) => {
     set({ status: "error" });
   }
 
-  async function toggle(kind: Kind, slug: string, which: "liked" | "saved") {
+  async function toggle(kind: Kind, slug: string, which: "liked" | "saved", desired?: boolean) {
     const k = itemKey(kind, slug);
     const index = which === "liked" ? 0 : 1;
     const had = get()[which].has(k);
@@ -63,13 +63,15 @@ export const useEngagement = create<EngagementState>((set, get) => {
       else nextSet.delete(k);
       set({ [which]: nextSet, counts: bump(get().counts, k, index, on ? 1 : -1) } as Partial<EngagementState>);
     };
-    apply(!had);
+    const next = desired ?? !had;
+    if (next !== had) apply(next);
     const res = await fetch(which === "liked" ? "/api/likes" : "/api/saves", {
-      method: had ? "DELETE" : "POST",
+      method: next ? "POST" : "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ kind, slug }),
     }).catch(() => null);
-    if (!res?.ok) apply(had); // roll back
+    if (!res?.ok && next !== had) apply(had); // roll back
+    return Boolean(res?.ok);
   }
 
   return {
@@ -102,8 +104,8 @@ export const useEngagement = create<EngagementState>((set, get) => {
         status: "ready",
       });
     },
-    toggleLike: (kind, slug) => toggle(kind, slug, "liked"),
-    toggleSave: (kind, slug) => toggle(kind, slug, "saved"),
+    toggleLike: async (kind, slug) => { await toggle(kind, slug, "liked"); },
+    toggleSave: (kind, slug, desired) => toggle(kind, slug, "saved", desired),
   };
 });
 
