@@ -10,7 +10,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test:bot": "node --test .github/bot/test/*.test.cjs",
-    "test:overlays": "node --test src/lib/restore-focus.test.mjs"
+    "test:overlays": "node --test src/lib/restore-focus.test.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
@@ -97,7 +98,8 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.5",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@10.28.0",
   "engines": {
