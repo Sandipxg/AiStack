@@ -115,10 +115,11 @@ async function must(kind: Kind, slug: string): Promise<Resource> {
 }
 
 class ToolError extends Error {}
+class UnknownToolError extends Error {}
 
 async function callTool(name: string, args: unknown): Promise<unknown> {
   const tool = TOOLS.find((t) => t.name === name);
-  if (!tool) throw new ToolError(`Unknown tool: ${name}`);
+  if (!tool) throw new UnknownToolError(`Unknown tool: ${name}`);
   const parsed = tool.schema.safeParse(args ?? {});
   if (!parsed.success) throw new ToolError(`Invalid arguments: ${parsed.error.message}`);
   const a: unknown = parsed.data;
@@ -167,8 +168,16 @@ async function callTool(name: string, args: unknown): Promise<unknown> {
 
 type JsonRpcRequest = { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: Record<string, unknown> };
 
-/** Handles one JSON-RPC message. Returns null for notifications. */
-export async function handleMessage(msg: JsonRpcRequest): Promise<object | null> {
+function isRequest(msg: unknown): msg is JsonRpcRequest {
+  if (!msg || typeof msg !== "object" || Array.isArray(msg)) return false;
+  const request = msg as Record<string, unknown>;
+  return request.jsonrpc === "2.0" && typeof request.method === "string" &&
+    (request.id === undefined || request.id === null || typeof request.id === "string" || typeof request.id === "number");
+}
+
+/** Handles one JSON-RPC message. Returns null for valid notifications. */
+export async function handleMessage(msg: unknown): Promise<object | null> {
+  if (!isRequest(msg)) return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } };
   const id = msg.id ?? null;
   const ok = (result: unknown) => ({ jsonrpc: "2.0", id, result });
   const fail = (code: number, message: string) => ({ jsonrpc: "2.0", id, error: { code, message } });
@@ -189,11 +198,13 @@ export async function handleMessage(msg: JsonRpcRequest): Promise<object | null>
     case "tools/list":
       return ok({ tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
     case "tools/call": {
-      const name = String(msg.params?.name ?? "");
+      const name = msg.params?.name;
+      if (typeof name !== "string" || name.length === 0) return fail(-32602, "Invalid params: tool name is required");
       try {
         const data = await callTool(name, msg.params?.arguments);
         return ok({ content: [{ type: "text", text: JSON.stringify(data, null, 2) }], structuredContent: { result: data } });
       } catch (e) {
+        if (e instanceof UnknownToolError) return fail(-32602, e.message);
         if (e instanceof ToolError) return ok({ content: [{ type: "text", text: e.message }], isError: true });
         return fail(-32603, "Internal error");
       }

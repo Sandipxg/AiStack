@@ -1,5 +1,7 @@
 import { handleMessage, PROTOCOL_VERSION } from "@/lib/mcp";
 
+const MAX_BATCH_SIZE = 20;
+
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -13,13 +15,15 @@ export async function POST(req: Request) {
   } catch {
     return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400, headers: CORS });
   }
+  if (Array.isArray(body) && (body.length === 0 || body.length > MAX_BATCH_SIZE)) {
+    const message = body.length === 0 ? "Invalid Request" : `Batch must contain at most ${MAX_BATCH_SIZE} messages`;
+    return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message } }, {
+      headers: { ...CORS, "Mcp-Protocol-Version": PROTOCOL_VERSION },
+    });
+  }
   const messages = Array.isArray(body) ? body : [body];
   const replies = (
-    await Promise.all(
-      messages.map((m) =>
-        m && typeof m === "object" && "method" in m ? handleMessage(m as never) : { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } },
-      ),
-    )
+    await Promise.all(messages.map(handleMessage))
   ).filter((r): r is object => r !== null);
 
   if (replies.length === 0) return new Response(null, { status: 202, headers: CORS });
