@@ -72,6 +72,6 @@ test("mobile menu opens and closes with the keyboard", async ({ page }) => {
   await open.press("Enter");
   const menu = page.getByRole("navigation", { name: "Mobile" });
   await expect(menu).toBeVisible();
-  await menu.getByRole("button", { name: "Close menu" }).press("Space");
+  await page.getByRole("button", { name: "Close menu", exact: true }).press("Space");
   await expect(menu).toBeHidden();
 });

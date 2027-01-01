@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BookOpen, Boxes, CircleHelp, FileText, KeyRound, ListTree, Package, Search, Sparkles, Terminal } from "lucide-react";
-import { PageShell } from "@/components/page-shell";
 import { CodeBlock } from "@/components/code-block";
 import { CopyButton } from "@/components/copy-button";
 import { ConnectTabs } from "@/components/connect-tabs";
@@ -40,8 +39,7 @@ export default function ConnectPage() {
   const url = `${SITE.url}/api/mcp`;
 
   return (
-    <PageShell>
-      <div className="mx-auto max-w-4xl space-y-10">
+    <div className="mx-auto max-w-4xl space-y-10">
         {/* hero */}
         <section className="relative overflow-hidden rounded-2xl border border-line bg-surface p-6 sm:p-8">
           <div
@@ -156,7 +154,6 @@ export default function ConnectPage() {
             Still stuck? Browse everything in the <Link href="/components" className="text-brand hover:underline">catalog</Link> and install by hand.
           </p>
         </section>
-      </div>
-    </PageShell>
+    </div>
   );
 }

@@ -25,13 +25,15 @@ import { LivePreview } from "@/components/live-preview";
 import { HtmlPreview } from "@/components/html-preview";
 import { agentInstall } from "@/content/agents";
 import { ruleInstall } from "@/content/rules";
-import { PageShell } from "@/components/page-shell";
 import { BackButton } from "@/components/back-button";
 import { SaveButton } from "@/components/save-button";
 import { LikeButton } from "@/components/like-button";
 import { ShareButton } from "@/components/share-button";
-import { CodeBlock } from "@/components/code-block";
+import { HighlightedCodeBlock } from "@/components/highlighted-code-block";
 import { CopyButton } from "@/components/copy-button";
+import { OpenInClaude } from "@/components/open-in-claude";
+import { PromptFiller } from "@/components/prompt-filler";
+import { highlightCode } from "@/lib/highlight";
 import { ResourceCard } from "@/components/resource-card";
 import { Tag } from "@/components/badges";
 import { Thumb } from "@/components/thumb";
@@ -75,7 +77,7 @@ export default async function ResourcePage({ params }: PageProps<"/[kind]/[slug]
     .map((r) => toCard(r));
 
   return (
-    <PageShell>
+    <>
       <ItemTracker kind={r.kind} slug={r.slug} />
       <div className="grid gap-4 xl:grid-cols-[1fr_300px]">
         <article className="min-w-0 space-y-4">
@@ -123,7 +125,7 @@ export default async function ResourcePage({ params }: PageProps<"/[kind]/[slug]
           </div>
         </section>
       )}
-    </PageShell>
+    </>
   );
 }
 
@@ -203,21 +205,21 @@ function ComponentBody({ r, categoryIcon }: { r: ComponentResource; categoryIcon
       {r.html != null ? (
         <>
           <Section title="HTML">
-            <CodeBlock code={r.html} title="index.html" maxHeight={360} />
+            <HighlightedCodeBlock code={r.html} lang="html" title="index.html" maxHeight={360} />
           </Section>
           <Section title="CSS">
-            <CodeBlock code={r.cssCode ?? ""} title="styles.css" maxHeight={420} />
+            <HighlightedCodeBlock code={r.cssCode ?? ""} lang="css" title="styles.css" maxHeight={420} />
           </Section>
         </>
       ) : (
       <Section title="Install">
-        <CodeBlock code={withSite(r.install)} title="shadcn CLI" />
+        <HighlightedCodeBlock code={withSite(r.install)} lang="bash" title="shadcn CLI" />
         {r.altInstalls && (
           <details className="mt-3 text-sm">
             <summary className="cursor-pointer text-dim hover:text-fg">Other variants ({r.altInstalls.length})</summary>
             <div className="mt-2 space-y-2">
               {r.altInstalls.map((a) => (
-                <CodeBlock key={a.label} code={a.command} title={a.label} />
+                <HighlightedCodeBlock key={a.label} code={a.command} lang="bash" title={a.label} />
               ))}
             </div>
           </details>
@@ -237,42 +239,36 @@ function ComponentBody({ r, categoryIcon }: { r: ComponentResource; categoryIcon
 
       {local && (
         <Section title="Code">
-          <CodeBlock code={local.code} title={`components/ui/${installedName(r.localId!)}${local.file.slice(local.file.lastIndexOf("."))}`} maxHeight={520} />
+          <HighlightedCodeBlock code={local.code} title={`components/ui/${installedName(r.localId!)}${local.file.slice(local.file.lastIndexOf("."))}`} maxHeight={520} />
         </Section>
       )}
     </>
   );
 }
 
-function PromptBody({ r }: { r: PromptResource }) {
+async function PromptBody({ r }: { r: PromptResource }) {
+  if (r.variables.length > 0) {
+    const highlightedHtml = await highlightCode(r.prompt, "md");
+    return (
+      <PromptFiller
+        prompt={r.prompt}
+        variables={r.variables}
+        worksWith={r.worksWith}
+        highlightedHtml={highlightedHtml}
+      />
+    );
+  }
   return (
     <>
       <Section
         title="Prompt"
         action={
-          <a
-            href={`https://claude.ai/new?q=${encodeURIComponent(r.prompt)}`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-lg bg-fg px-3 py-1.5 text-xs font-semibold text-bg hover:opacity-90"
-          >
-            Open in Claude <ExternalLink className="size-3" />
-          </a>
+          <OpenInClaude prompt={r.prompt} />
         }
       >
-        <CodeBlock code={r.prompt} title="prompt.md" wrap />
+        <HighlightedCodeBlock code={r.prompt} lang="md" title="prompt.md" wrap />
       </Section>
       <Section title="How to use it">
-        {r.variables.length > 0 && (
-          <>
-            <p className="text-sm text-dim">Replace these placeholders before you send it:</p>
-            <ul className="mt-2 flex flex-wrap gap-1.5">
-              {r.variables.map((v) => (
-                <li key={v} className="rounded-md bg-surface-2 px-2 py-1 font-mono text-xs">{`{{${v}}}`}</li>
-              ))}
-            </ul>
-          </>
-        )}
         <p className="mt-3 text-sm text-dim">Works with: {r.worksWith.join(", ")}.</p>
       </Section>
     </>
@@ -283,14 +279,14 @@ function AgentBody({ r }: { r: AgentResource }) {
   return (
     <>
       <Section title="Install">
-        <CodeBlock code={withSite(agentInstall(r.slug))} title="terminal" />
+        <HighlightedCodeBlock code={withSite(agentInstall(r.slug))} lang="bash" title="terminal" />
         <p className="mt-3 text-sm text-dim">
           Subagents live in <code className="font-mono">.claude/agents/</code> (per project) or <code className="font-mono">~/.claude/agents/</code>{" "}
           (everywhere). Claude Code delegates to one when a task matches its description, or when you ask for it by name.
         </p>
       </Section>
       <Section title="Agent file" action={<a href={`/raw/agents/${r.slug}`} className="text-xs font-medium text-brand hover:underline">Raw file</a>}>
-        <CodeBlock code={r.content} title={`.claude/agents/${r.slug}.md`} wrap maxHeight={640} />
+        <HighlightedCodeBlock code={r.content} lang="md" title={`.claude/agents/${r.slug}.md`} wrap maxHeight={640} />
       </Section>
       {r.tools && r.tools.length > 0 && (
         <Section title="Tools it can use">
@@ -309,14 +305,14 @@ function RuleBody({ r }: { r: RuleResource }) {
   return (
     <>
       <Section title="Install">
-        <CodeBlock code={withSite(ruleInstall(r.slug, r.filename))} title="terminal" />
+        <HighlightedCodeBlock code={withSite(ruleInstall(r.slug, r.filename))} lang="bash" title="terminal" />
         <p className="mt-3 text-sm text-dim">
           Saves the rules as <code className="font-mono">{r.filename}</code>. The same text works as <code className="font-mono">CLAUDE.md</code> or{" "}
           <code className="font-mono">AGENTS.md</code> for other agents; rename the file to match the tool you use.
         </p>
       </Section>
       <Section title="Rules" action={<a href={`/raw/rules/${r.slug}`} className="text-xs font-medium text-brand hover:underline">Raw file</a>}>
-        <CodeBlock code={r.content} title={r.filename} wrap maxHeight={640} />
+        <HighlightedCodeBlock code={r.content} lang="md" title={r.filename} wrap maxHeight={640} />
       </Section>
     </>
   );

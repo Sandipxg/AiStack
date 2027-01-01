@@ -4,12 +4,15 @@ import { CopyButton } from "./copy-button";
 export function CodeBlock({
   code,
   title,
+  html,
   className,
   wrap,
   maxHeight,
 }: {
   code: string;
   title?: string;
+  /** Pre-rendered Shiki HTML from the server; CopyButton always copies raw `code`. */
+  html?: string;
   className?: string;
   wrap?: boolean;
   maxHeight?: number;
@@ -20,15 +23,26 @@ export function CodeBlock({
         <span className="font-mono text-xs text-subtle">{title ?? "shell"}</span>
         <CopyButton value={code} label="Copy" />
       </div>
-      <pre
-        className={cn(
-          "scrollbar-thin overflow-auto p-3 font-mono text-[13px] leading-relaxed text-fg",
-          wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre",
-        )}
-        style={maxHeight ? { maxHeight } : undefined}
-      >
-        <code>{code}</code>
-      </pre>
+      {html ? (
+        <div
+          className={cn(
+            "shiki-code scrollbar-thin overflow-auto p-3 font-mono text-[13px] leading-relaxed",
+            wrap ? "[&_pre]:whitespace-pre-wrap [&_pre]:break-words" : "[&_pre]:whitespace-pre",
+          )}
+          style={maxHeight ? { maxHeight } : undefined}
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      ) : (
+        <pre
+          className={cn(
+            "scrollbar-thin overflow-auto p-3 font-mono text-[13px] leading-relaxed text-fg",
+            wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre",
+          )}
+          style={maxHeight ? { maxHeight } : undefined}
+        >
+          <code>{code}</code>
+        </pre>
+      )}
     </div>
   );
 }

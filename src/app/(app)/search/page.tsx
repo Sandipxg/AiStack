@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { KINDS, search, type Kind } from "@/content";
 import { toCard } from "@/content/card";
-import { PageShell } from "@/components/page-shell";
+import { PageSkeleton } from "@/components/page-skeleton";
 import { ResourceBrowser } from "@/components/resource-browser";
 import { SearchShortcut } from "@/components/search-shortcut";
 import { cn } from "@/lib/utils";
@@ -12,11 +12,9 @@ export const metadata: Metadata = { title: "Search" };
 
 export default function SearchPage({ searchParams }: PageProps<"/search">) {
   return (
-    <PageShell>
-      <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-surface" />}>
-        <Results searchParams={searchParams} />
-      </Suspense>
-    </PageShell>
+    <Suspense fallback={<PageSkeleton variant="search" label="Loading search results" />}>
+      <Results searchParams={searchParams} />
+    </Suspense>
   );
 }
 

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { KINDS, getCategory, getKind } from "@/content";
 import { KindListing } from "@/components/kind-listing";
-import { PageShell } from "@/components/page-shell";
 import type { Kind } from "@/content";
 
 export function generateStaticParams() {
@@ -20,9 +19,5 @@ export default async function CategoryPage({ params }: PageProps<"/[kind]/catego
   const { kind: kindId, category } = await params;
   const kind = getKind(kindId);
   if (!kind || !kind.categories.some((c) => c.id === category)) notFound();
-  return (
-    <PageShell>
-      <KindListing kind={kind} category={category} />
-    </PageShell>
-  );
+  return <KindListing kind={kind} category={category} />;
 }

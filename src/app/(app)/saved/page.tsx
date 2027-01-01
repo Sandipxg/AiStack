@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Bookmark } from "lucide-react";
 import { getResource, type Kind } from "@/content";
 import { toCard } from "@/content/card";
-import { PageShell } from "@/components/page-shell";
+import { ResourceBrowserSkeleton } from "@/components/page-skeleton";
 import { ResourceBrowser } from "@/components/resource-browser";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Saved" };
 
 export default function SavedPage() {
   return (
-    <PageShell>
+    <>
       <header className="mb-4 rounded-xl border border-line bg-surface p-5 sm:p-6">
         <div className="flex items-start gap-3">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
@@ -25,10 +25,10 @@ export default function SavedPage() {
           </div>
         </div>
       </header>
-      <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-surface" />}>
+      <Suspense fallback={<ResourceBrowserSkeleton label="Loading saved items" />}>
         <SavedList />
       </Suspense>
-    </PageShell>
+    </>
   );
 }
 

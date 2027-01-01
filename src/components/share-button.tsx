@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Link2, Mail, Share2 } from "lucide-react";
+import { AlertCircle, Check, Link2, Mail, Share2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { shareText, shareUrl } from "@/lib/share";
 import { cn } from "@/lib/utils";
@@ -59,9 +59,23 @@ export function ShareButton({
   mode?: "menu" | "quick";
 }) {
   const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<"idle" | "copied" | "error">("idle");
   const ref = useRef<HTMLDivElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const text = shareText(title, summary);
+
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+
+  function flash(next: "copied" | "error", ms: number, after?: () => void) {
+    if (timer.current) clearTimeout(timer.current);
+    setState(next);
+    timer.current = setTimeout(() => {
+      setState("idle");
+      after?.();
+    }, ms);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -84,9 +98,12 @@ export function ShareButton({
       return;
     }
     if (mode === "quick") {
-      await navigator.clipboard.writeText(`${text}\n${shareUrl(path, "copy")}`);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
+      try {
+        await navigator.clipboard.writeText(`${text}\n${shareUrl(path, "copy")}`);
+        flash("copied", 1600);
+      } catch {
+        flash("error", 2400);
+      }
       return;
     }
     setOpen((o) => !o);
@@ -103,15 +120,24 @@ export function ShareButton({
         title="Share"
         className="inline-flex items-center gap-1.5 rounded-md p-1.5 text-xs font-medium text-dim transition hover:bg-surface-2 hover:text-fg"
       >
-        {mode === "quick" && copied ? <Check className="size-4 text-emerald-500" /> : <Share2 className="size-4" />}
+        {mode === "quick" && state === "copied" ? (
+          <Check className="size-4 text-emerald-500" />
+        ) : mode === "quick" && state === "error" ? (
+          <AlertCircle className="size-4 text-rose-600 dark:text-rose-400" />
+        ) : (
+          <Share2 className="size-4" />
+        )}
         {withLabel && <span>Share</span>}
       </button>
-      {mode === "quick" && copied && (
+      <span className="sr-only" role="status">
+        {state === "copied" ? "Link copied to clipboard" : state === "error" ? "Could not copy link to clipboard" : ""}
+      </span>
+      {mode === "quick" && state !== "idle" && (
         <span
-          role="status"
+          aria-hidden
           className="pointer-events-none absolute bottom-full right-0 z-30 mb-2 whitespace-nowrap rounded-lg bg-fg px-2.5 py-1.5 text-xs font-medium text-bg shadow-lg"
         >
-          Link copied
+          {state === "copied" ? "Link copied" : "Copy failed"}
         </span>
       )}
       {open && (
@@ -125,17 +151,26 @@ export function ShareButton({
             type="button"
             onClick={async (e) => {
               e.preventDefault();
-              await navigator.clipboard.writeText(`${text}\n${shareUrl(path, "copy")}`);
-              setCopied(true);
-              setTimeout(() => {
-                setCopied(false);
-                setOpen(false);
-              }, 900);
+              try {
+                await navigator.clipboard.writeText(`${text}\n${shareUrl(path, "copy")}`);
+                flash("copied", 900, () => setOpen(false));
+              } catch {
+                flash("error", 2400);
+              }
             }}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-surface-2"
+            className={cn(
+              "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-surface-2",
+              state === "error" && "text-rose-600 dark:text-rose-400",
+            )}
           >
-            {copied ? <Check className="size-4 text-emerald-500" /> : <Link2 className="size-4" />}
-            {copied ? "Copied with caption" : "Copy link"}
+            {state === "copied" ? (
+              <Check className="size-4 text-emerald-500" />
+            ) : state === "error" ? (
+              <AlertCircle className="size-4" />
+            ) : (
+              <Link2 className="size-4" />
+            )}
+            {state === "copied" ? "Copied with caption" : state === "error" ? "Copy failed" : "Copy link"}
           </button>
           {CHANNELS.map((c) => (
             <a

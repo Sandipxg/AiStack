@@ -1,3 +1,4 @@
+import { prepareQuery, scoreSearchItem } from "@/lib/search-rank";
 import { SITE } from "@/lib/utils";
 import { agentInstall } from "./agents";
 import { ruleInstall } from "./rules";
@@ -53,28 +54,23 @@ export async function latest(limit = 12): Promise<Resource[]> {
   return [...(await getCatalog()).all].sort((a, b) => b.added.localeCompare(a.added)).slice(0, limit);
 }
 
-/** Simple ranked search used by the MCP server and the search page. */
+/** Ranked, typo-tolerant search used by the MCP server and the search page. */
 export async function search(query: string, kind?: Kind, limit = 20): Promise<Resource[]> {
-  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!terms.length) return [];
+  const prepared = prepareQuery(query);
+  if (!prepared.terms.length) return [];
   const catalog = await getCatalog();
   const pool = kind ? catalog.byKind[kind] : catalog.all;
-  return pool
-    .map((r) => {
-      const title = r.title.toLowerCase();
-      const hay = `${title} ${r.summary} ${r.tags.join(" ")} ${r.category}`.toLowerCase();
-      let score = 0;
-      for (const t of terms) {
-        if (!hay.includes(t)) return { r, score: -1 };
-        score += title.includes(t) ? 3 : 1;
-      }
-      if (r.featured) score += 0.5;
-      return { r, score };
-    })
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map((x) => x.r);
+  const hits: { r: Resource; score: number }[] = [];
+  for (let i = 0; i < pool.length; i++) {
+    const r = pool[i];
+    const score = scoreSearchItem(
+      { title: r.title, body: `${r.summary} ${r.tags.join(" ")} ${r.category}`, featured: r.featured },
+      prepared,
+    );
+    if (score > 0) hits.push({ r, score });
+  }
+  hits.sort((a, b) => b.score - a.score);
+  return hits.slice(0, limit).map((x) => x.r);
 }
 
 export function hrefFor(r: Pick<Resource, "kind" | "slug">) {

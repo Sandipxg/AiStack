@@ -26,7 +26,7 @@ export async function LeftSidebar({ className }: { className?: string }) {
             >
               <Icon name={l.icon} className="size-[18px] text-dim group-aria-[current=page]:text-brand" />
               <span className="flex-1">{l.label}</span>
-              {"count" in l && <span className="text-xs tabular-nums text-subtle group-aria-[current=page]:text-brand/70">{l.count}</span>}
+              {"count" in l && <span className="text-xs tabular-nums text-subtle group-aria-[current=page]:text-brand-text">{l.count}</span>}
             </NavLink>
           </li>
         ))}
@@ -42,7 +42,7 @@ export async function LeftSidebar({ className }: { className?: string }) {
               >
                 <Icon name={c.icon} className="size-4" />
                 <span className="flex-1">{c.name}</span>
-                <span className="text-xs tabular-nums text-subtle group-aria-[current=page]:text-brand/70">{counts[c.id] ?? 0}</span>
+                <span className="text-xs tabular-nums text-subtle group-aria-[current=page]:text-brand-text">{counts[c.id] ?? 0}</span>
               </NavLink>
             </li>
           ))}
