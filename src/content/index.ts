@@ -34,6 +34,12 @@ export async function countByCategory(kind: Kind): Promise<Record<string, number
   return out;
 }
 
+/** Rounded-down, visitor-visible catalog count for display. */
+export async function catalogCountLabel(): Promise<string> {
+  const total = (await getCatalog()).all.length;
+  return `${(Math.floor(total / 100) * 100).toLocaleString("en-US")}+`;
+}
+
 export async function kindCounts(): Promise<Record<Kind, number>> {
   const { byKind } = await getCatalog();
   return Object.fromEntries(KINDS.map((k) => [k.id, byKind[k.id].length])) as Record<Kind, number>;

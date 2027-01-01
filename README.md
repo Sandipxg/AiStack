@@ -1,6 +1,6 @@
 # AiStack
 
-**The UI stack your AI agent can actually use.** A catalog of 7,400+ items: React components, copy-ready prompts, subagents and agent rules, sorted into clear categories. Every item installs with one command, and agents can search and install everything through AiStack's own MCP server.
+**The UI stack your AI agent can actually use.** A catalog of 7,500+ items: React components, copy-ready prompts, subagents and agent rules, sorted into clear categories. Every item installs with one command, and agents can search and install everything through AiStack's own MCP server.
 
 **[Live site](https://aistack-eight.vercel.app)** · **[Good first issues](https://github.com/Sandipxg/aistack/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)** · **[Contributing guide](CONTRIBUTING.md)**
 
@@ -14,10 +14,11 @@
 
 | Kind | Items | Notes |
 |---|---|---|
-| Components | 3,273 | 936 React components with live previews, docs and our own shadcn registry (including charts, dashboards, app blocks and AI agent UI); 2,337 pure HTML/CSS elements and page sections |
+| Components | 4,354 | React components with live previews, shadcn registry entries, HTML/CSS elements and page sections |
 | Prompts | 1,955 | Coding prompts, slash commands, reusable thinking patterns and a large general library (writing, business, education, ...) |
 | Subagents | 570 | Claude Code agent files for `.claude/agents/` |
 | Agent Rules | 704 | CLAUDE.md / AGENTS.md style rules, Cursor rules and Copilot instructions by stack |
+| **Total** | **7,500+** | Rounded-down count of the visitor-visible catalog |
 
 Categories for every kind live in `src/content/taxonomy.ts`.
 
