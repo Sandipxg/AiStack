@@ -1,18 +1,31 @@
 """Adds an `origin` record (repo, path, commit, license, upstream name) to every
 imported item in src/content/data/**.json by matching each item's content to
-the upstream files it was ported from."""
-import json, glob, os, re, subprocess, csv, sys, difflib
+the upstream files it was ported from.
+
+Usage (from any working directory):
+    python /path/to/aistack/scripts/maintenance/match-origins.py --sources /path/to/upstreams
+
+The AiStack root is resolved relative to this script. --sources must contain
+the original repositories using the folder names in PACKS below, plus
+f_awesome-chatgpt-prompts, modelcontextprotocol_servers (if those catalogs are
+present), and affectui.
+All required folders and inputs are checked before any catalog files are changed.
+"""
+import json, os, re, subprocess, csv, difflib
+import argparse
+from pathlib import Path
 csv.field_size_limit(10**9)
-S = '/tmp/claude-0/s/887855025087/scratchpad'
-A = '/home/user/aistack'
-SRC = f'{S}/src2'
+A = Path(__file__).resolve().parents[2]
+parser = argparse.ArgumentParser(description="Match AiStack items to local upstream repositories.")
+parser.add_argument("--sources", type=Path, required=True, help="directory containing the upstream repository checkouts")
+SRC = parser.parse_args().sources.expanduser().resolve()
 
 def sha(repo_dir):
     try: return subprocess.check_output(['git','-C',repo_dir,'rev-parse','HEAD'],text=True).strip()
     except Exception: return None
 
 def lic(pack):
-    t = open(f'{A}/third-party/{pack}.LICENSE.txt').read()
+    t = open(f'{A}/third-party/{pack}.LICENSE.txt', encoding='utf-8').read()
     for name, key in [('MIT','MIT License'),('Apache-2.0','Apache License'),('CC0-1.0','CC0'),('CC0-1.0','Creative Commons Legal Code'),('MIT / Apache-2.0 / CC-BY-4.0','licensing transition')]:
         if key in t[:400]: return name
     return 'see third-party/'+pack+'.LICENSE.txt'
@@ -38,13 +51,48 @@ PACKS = {
  'crew':('wshobson_agents',['plugins/*/agents/*.md']),
  'copilot-agents':('github_awesome-copilot',['agents/*.md','chatmodes/*.md']),
 }
-REPO_URL = {p: open(f'{A}/third-party/{p}.LICENSE.txt').readline().split('Source:')[1].strip() for p in list(PACKS)+['library','mcp']}
+# Fail before writing even the first catalog file if an input is missing.
+catalog_files = sorted((A / "src/content/data").glob("*/*.json"))
+catalog_packs = {f.stem for f in catalog_files}
+active_packs = sorted(catalog_packs & PACKS.keys())
+license_packs = active_packs + (["library"] if "library" in catalog_packs else []) + (["mcp"] if "directory" in catalog_packs else [])
+repo_names = {PACKS[pack][0] for pack in active_packs} | {"affectui"}
+if "library" in catalog_packs:
+    repo_names.add("f_awesome-chatgpt-prompts")
+if "directory" in catalog_packs:
+    repo_names.add("modelcontextprotocol_servers")
+
+required_dirs = [A / "src/content/data", A / "third-party", SRC]
+required_dirs += [SRC / name for name in sorted(repo_names)]
+required_files = [A / "src/content/data/ui-kit.json"]
+if "library" in catalog_packs:
+    required_files.append(SRC / "f_awesome-chatgpt-prompts/prompts.csv")
+required_files += [A / "third-party" / f"{pack}.LICENSE.txt" for pack in license_packs]
+missing = [f"missing folder: {path}" for path in required_dirs if not path.is_dir()]
+missing += [f"missing file: {path}" for path in required_files if not path.is_file()]
+if missing:
+    parser.error("; ".join(missing) + ". No catalog data changed.")
+
+def candidates(repo, patterns):
+    for pattern in patterns:
+        for path in repo.glob(pattern):
+            if path.is_file() and not any(x in ('/' + path.relative_to(repo).as_posix())
+                    for x in ('.stories.', 'node_modules', '/example', '-demo')):
+                yield path
+
+for pack in active_packs:
+    name, patterns = PACKS[pack]
+    repo = SRC / name
+    if not any(candidates(repo, patterns)):
+        parser.error(f"no matching source files for {pack} in {repo}. No catalog data changed.")
+
+REPO_URL = {p: (A / "third-party" / f"{p}.LICENSE.txt").read_text(encoding="utf-8").splitlines()[0].split("Source:")[1].strip() for p in license_packs}
 
 def item_text(kind, pack, it):
     if kind=='components':
         if it.get('html') is not None: return it['html']+'\n'+it.get('cssCode','')
         p=f'{A}/src/registry/aistack/{pack}/{it["slug"]}.tsx'
-        return open(p).read() if os.path.exists(p) else it.get('title','')
+        return open(p, encoding='utf-8').read() if os.path.exists(p) else it.get('title','')
     return it.get('prompt') or it.get('content') or ''
 
 def cand_name(path):
@@ -52,9 +100,9 @@ def cand_name(path):
     return re.sub(r'(\.(agent|chatmode|instructions|prompt))?\.(tsx|md|mdc|html|cursorrules)$','',b) or os.path.basename(os.path.dirname(path))
 
 stats={}
-for f in sorted(glob.glob(f'{A}/src/content/data/*/*.json')):
-    kind=f.split('/')[-2]; pack=os.path.basename(f)[:-5]
-    items=json.load(open(f))
+for f in catalog_files:
+    kind=f.parent.name; pack=f.stem
+    items=json.load(open(f, encoding='utf-8'))
     if pack=='library':
         repo=f'{SRC}/f_awesome-chatgpt-prompts'
         rows=list(csv.DictReader(open(f'{repo}/prompts.csv',encoding='utf-8')))
@@ -75,13 +123,11 @@ for f in sorted(glob.glob(f'{A}/src/content/data/*/*.json')):
             it['origin']={'repo':REPO_URL['mcp'],'path':'README.md (server list, before commit 5914f61)' if it.get('category')!='reference' else f"src/{it['slug'].replace('-','')}",'name':it['title'],'url':ref,'commit':commit,'license':'CC-BY-4.0 (docs) / MIT'}
         stats[pack]=(len(items),len(items))
     elif pack in PACKS:
-        rdir,globs=PACKS[pack]; repo=os.path.normpath(f'{SRC}/{rdir}')
+        rdir,globs=PACKS[pack]; repo=SRC / rdir
         cands=[]
-        for g in globs:
-            for p in glob.glob(f'{repo}/{g}',recursive=True):
-                if any(x in p for x in ('.stories.','node_modules','/example','-demo')): continue
-                try: cands.append((os.path.relpath(p,repo),cand_name(p),toks(open(p,errors='ignore').read())))
-                except Exception: pass
+        for p in candidates(repo, globs):
+            try: cands.append((p.relative_to(repo).as_posix(),cand_name(p),toks(p.read_text(encoding='utf-8', errors='ignore'))))
+            except Exception: pass
         commit=sha(repo); license=lic(pack); ok=0
         for it in items:
             t=toks(item_text(kind,pack,it)); s=norm(it['slug'])
@@ -95,12 +141,12 @@ for f in sorted(glob.glob(f'{A}/src/content/data/*/*.json')):
         stats[pack]=(ok,len(items))
     else:
         print('no mapping for',pack); continue
-    json.dump(items,open(f,'w'),indent=2,ensure_ascii=False); open(f,'a').write('\n')
+    json.dump(items,open(f,'w', encoding='utf-8'),indent=2,ensure_ascii=False); open(f,'a', encoding='utf-8').write('\n')
 # ui-kit (affectUI) by name
-uk=f'{A}/src/content/data/ui-kit.json'; items=json.load(open(uk)); c=sha(f'{S}/af/affectui')
+uk=f'{A}/src/content/data/ui-kit.json'; items=json.load(open(uk, encoding='utf-8')); c=sha(f'{SRC}/affectui')
 for it in items:
     sec={'Components':'components','Blocks':'blocks','Illustrations':'illustrations','Motion':'motion'}[it['section']]
-    fn = f"{it['slug']}-clean.tsx" if it.get('classic') or os.path.exists(f"{S}/af/affectui/{sec}/{it['slug']}-clean.tsx") else f"{it['slug']}.tsx"
+    fn = f"{it['slug']}-clean.tsx" if it.get('classic') or os.path.exists(f"{SRC}/affectui/{sec}/{it['slug']}-clean.tsx") else f"{it['slug']}.tsx"
     it['origin']={'repo':'https://github.com/flohoeller/affectui','path':f'{sec}/{fn}','name':it['name'],'commit':c,'license':'MIT'}
-json.dump(items,open(uk,'w'),indent=2,ensure_ascii=False); open(uk,'a').write('\n')
+json.dump(items,open(uk,'w', encoding='utf-8'),indent=2,ensure_ascii=False); open(uk,'a', encoding='utf-8').write('\n')
 for k,(a,b) in stats.items(): print(f'{k:16} matched {a}/{b}')
