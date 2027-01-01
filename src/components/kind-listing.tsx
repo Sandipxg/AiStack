@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { countByCategory, listResources, SOURCES, type KindInfo } from "@/content";
 import { toCard } from "@/content/card";
+import { PAGE_SIZE } from "@/lib/catalog-query";
 import { cn } from "@/lib/utils";
 import { ResourceBrowser } from "./resource-browser";
 
@@ -11,6 +12,11 @@ export async function KindListing({ kind, category }: { kind: KindInfo; category
   const cat = kind.categories.find((c) => c.id === category);
   const sourceIds = [...new Set(items.map((i) => i.source))];
   const categories = kind.categories.filter((c) => counts[c.id] || c.id === category);
+
+  const firstPage = [...items]
+    .sort((a, b) => Number(b.featured) - Number(a.featured))
+    .slice(0, PAGE_SIZE)
+    .map((r) => toCard(r));
 
   return (
     <>
@@ -42,7 +48,12 @@ export async function KindListing({ kind, category }: { kind: KindInfo; category
           ))}
         </nav>
       </header>
-      <ResourceBrowser items={items.map((r) => toCard(r))} sources={sourceIds.map((id) => ({ id, name: SOURCES[id].name }))} />
+      <ResourceBrowser
+        items={firstPage}
+        total={items.length}
+        sources={sourceIds.map((id) => ({ id, name: SOURCES[id].name }))}
+        query={{ kind: kind.id, category }}
+      />
     </>
   );
 }
