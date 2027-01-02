@@ -71,7 +71,7 @@ function isTyping(target: EventTarget | null) {
 }
 
 /** The header search box and its Cmd/Ctrl+K results panel. */
-export function CommandPalette() {
+export function CommandPalette({ catalogCount }: { catalogCount: string }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<Kind | "all">("all");
@@ -312,7 +312,7 @@ export function CommandPalette() {
                 )}
             {index && !terms.length && (
               <div className="p-6 text-center">
-                <p className="text-sm font-medium">Search 7,400+ components, prompts, subagents and rules</p>
+                <p className="text-sm font-medium">Search {catalogCount} components, prompts, subagents and rules</p>
                 <div className="mt-3 flex flex-wrap justify-center gap-1.5">
                   {["approval card", "marquee", "code review", "next.js", "typescript", "loader"].map((s) => (
                     <button

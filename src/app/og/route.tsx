@@ -1,9 +1,11 @@
 import { ogImage } from "@/lib/og";
+import { catalogCountLabel } from "@/content";
 
 /** Default link preview for the site. */
-export function GET() {
+export async function GET() {
+  const catalogCount = await catalogCountLabel();
   return ogImage({
-    eyebrow: "7,400+ resources",
+    eyebrow: `${catalogCount} resources`,
     title: "The UI stack your AI agent can actually use.",
     subtitle: "Components with live previews, copy-ready prompts, subagents and agent rules. Install with one command or through MCP.",
   });

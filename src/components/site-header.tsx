@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { catalogCountLabel } from "@/content";
 import { Plug } from "lucide-react";
 import { CommandPalette } from "./command-palette";
 import { Logo } from "./logo";
@@ -7,7 +8,8 @@ import { MobileNav } from "./mobile-nav";
 import { UserMenu } from "./user-menu";
 
 /** Logo left, search in the middle, actions right. */
-export function SiteHeader() {
+export async function SiteHeader() {
+  const catalogCount = await catalogCountLabel();
   return (
     <header className="sticky top-0 z-40 h-16 border-b border-line bg-surface/85 backdrop-blur">
       <div className="mx-auto grid h-full max-w-[1320px] grid-cols-[auto_1fr_auto] items-center gap-3 px-3 sm:px-4 md:grid-cols-[1fr_minmax(0,560px)_1fr]">
@@ -16,7 +18,7 @@ export function SiteHeader() {
           <Logo />
         </div>
         <div className="flex justify-end md:justify-center">
-          <CommandPalette />
+          <CommandPalette catalogCount={catalogCount} />
         </div>
         <nav className="flex items-center justify-end gap-1.5">
           <ThemeToggle />
