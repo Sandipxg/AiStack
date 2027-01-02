@@ -1,7 +1,7 @@
 "use client";
 
 import { LayoutGrid, List, Search, X } from "lucide-react";
-import { Suspense, useDeferredValue, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, startTransition, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { toast, Toaster } from "sonner";
 import { itemKey, useEngagement } from "@/stores/engagement";
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { ResourceCard } from "./resource-card";
 
 const PAGE = 48;
+const VIEW_STORAGE_KEY = "resource-browser-view";
 
 type BrowserProps = { items: CardData[]; sources: { id: SourceId; name: string }[]; keepOrder?: boolean; savedMode?: boolean };
 
@@ -60,6 +61,20 @@ function BrowserContent({ items, sources, keepOrder = false, savedMode, query }:
     window.dispatchEvent(new Event(URL_CHANGED));
   }
   const [view, setView] = useState<"grid" | "list">("grid");
+  useEffect(() => {
+    try {
+      const savedView = localStorage.getItem(VIEW_STORAGE_KEY);
+      if (savedView === "grid" || savedView === "list") startTransition(() => setView(savedView));
+    } catch {}
+  }, []);
+
+  function selectView(nextView: "grid" | "list") {
+    setView(nextView);
+    try {
+      localStorage.setItem(VIEW_STORAGE_KEY, nextView);
+    } catch {}
+  }
+
   const [limit, setLimit] = useState(PAGE);
   const [removed, setRemoved] = useState<Set<string>>(() => new Set());
   const filterRef = useRef<HTMLInputElement>(null);
@@ -181,7 +196,7 @@ function BrowserContent({ items, sources, keepOrder = false, savedMode, query }:
           {(["grid", "list"] as const).map((v) => (
             <button
               key={v}
-              onClick={() => setView(v)}
+              onClick={() => selectView(v)}
               aria-label={`${v} view`}
               aria-pressed={view === v}
               className={cn("rounded-md p-1.5", view === v ? "bg-surface-2 text-fg" : "text-subtle hover:text-fg")}

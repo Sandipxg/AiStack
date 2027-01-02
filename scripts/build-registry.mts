@@ -15,6 +15,7 @@ import { basename, join, relative } from "node:path";
 
 const root = join(import.meta.dirname, "..");
 const src = join(root, "src");
+const toPosix = (path: string) => path.replace(/\\/g, "/");
 
 function walk(dir: string, ext: string): string[] {
   if (!existsSync(dir)) return [];
@@ -33,7 +34,7 @@ const sources: Record<string, { file: string; dir: string; code: string; depende
 const dupes: string[] = [];
 for (const path of [...walk(join(src, "registry/aistack"), ".tsx"), ...walk(join(src, "registry/aistack"), ".ts")]) {
   const name = basename(path).replace(/\.tsx?$/, "");
-  if (sources[name]) dupes.push(`${relative(root, path)} and ${sources[name].dir}/${sources[name].file}`);
+  if (sources[name]) dupes.push(`${toPosix(relative(root, path))} and ${sources[name].dir}/${sources[name].file}`);
   const code = readFileSync(path, "utf8");
   const deps = [
     ...code.matchAll(/^\s*import[\s\S]*?\sfrom\s+["']([^"'.][^"']*)["']/gm),
@@ -43,7 +44,7 @@ for (const path of [...walk(join(src, "registry/aistack"), ".tsx"), ...walk(join
     .filter((d) => !d.startsWith("@/"))
     .map((d) => (d.startsWith("@") ? d.split("/").slice(0, 2).join("/") : d.split("/")[0]))
     .filter((d) => !IGNORED_DEPS.has(d));
-  sources[name] = { file: basename(path), dir: relative(src, join(path, "..")), code, dependencies: [...new Set(deps)] };
+  sources[name] = { file: basename(path), dir: toPosix(relative(src, join(path, ".."))), code, dependencies: [...new Set(deps)] };
 }
 if (dupes.length) {
   console.error(`registry: duplicate component file names:\n  ${dupes.join("\n  ")}`);
@@ -68,7 +69,7 @@ for (const kind of KINDS) {
     const id = `${kind.replace(/\W/g, "_")}_${i}`;
     const data = JSON.parse(readFileSync(path, "utf8")); // fail early on invalid JSON
     const importPath = path;
-    packImports.push(`import ${id} from "@/${relative(src, importPath)}";`);
+    packImports.push(`import ${id} from "@/${toPosix(relative(src, importPath))}";`);
     ids.push(id);
     if (kind === "components") componentItems.push(...data);
   });
@@ -83,7 +84,7 @@ writeFileSync(
 
 const demoLines: string[] = [];
 for (const path of walk(join(src, "registry/demos"), ".tsx")) {
-  const rel = relative(join(src, "registry"), path).replace(/\.tsx$/, "");
+  const rel = toPosix(relative(join(src, "registry"), path)).replace(/\.tsx$/, "");
   if (rel.split("/").length < 3) continue; // only demos/<pack>/<slug>.tsx
   demoLines.push(`  ${JSON.stringify(basename(path, ".tsx"))}: () => import("./${rel}"),`);
 }
