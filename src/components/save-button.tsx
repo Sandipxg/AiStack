@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { formatCount, itemKey, useEngagement } from "@/stores/engagement";
 
 /** Bookmark toggle with the real number of saves; saved items show up on /saved. */
-export function SaveButton({ kind, slug, title, className, withLabel }: { kind: Kind; slug: string; title: string; className?: string; withLabel?: boolean }) {
+export function SaveButton({ kind, slug, title, className, withLabel, onRemove }: { kind: Kind; slug: string; title: string; className?: string; withLabel?: boolean; onRemove?: () => void }) {
   const key = itemKey(kind, slug);
   const load = useEngagement((s) => s.load);
   const saved = useEngagement((s) => s.saved.has(key));
@@ -23,7 +23,8 @@ export function SaveButton({ kind, slug, title, className, withLabel }: { kind: 
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        void toggle(kind, slug);
+        if (onRemove) onRemove();
+        else void toggle(kind, slug);
       }}
       aria-pressed={saved}
       aria-label={saved ? `Remove ${title} from saved` : `Save ${title}`}
