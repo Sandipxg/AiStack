@@ -106,6 +106,10 @@ for (const kind of KINDS) {
       const where = `${file}: ${filled(it.slug) ? it.slug : `item #${i + 1}`}`;
       const required = ["slug", "title", "summary", "category", ...REQUIRED[kind]];
       if (it.html != null) required.push("html", "cssCode");
+      else if (kind === "components" && filled(it.slug)) {
+        const source = `src/registry/aistack/${basename(path, ".json")}/${it.slug}.tsx`;
+        if (!existsSync(join(root, source))) problems.push(`${where}: no "html" and no source file ${source}`);
+      }
       for (const field of required) if (!filled(it[field])) problems.push(`${where}: missing required field "${field}"`);
       if (!Array.isArray(it.tags) || it.tags.length === 0) problems.push(`${where}: missing required field "tags"`);
       if (filled(it.category) && !categories.has(it.category as string)) problems.push(`${where}: unknown category "${it.category}"`);
