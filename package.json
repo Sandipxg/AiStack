@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
+    "test:a11y": "playwright test",
     "test:bot": "node --test .github/bot/test/*.test.cjs",
     "test:overlays": "node --test src/lib/restore-focus.test.mjs"
   },
@@ -88,6 +89,8 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.5",
     "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^20",

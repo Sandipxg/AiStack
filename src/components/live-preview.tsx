@@ -9,7 +9,7 @@ const DEMOS: Record<string, ComponentType> = Object.fromEntries(Object.entries(D
 /** Previews written before packs existed live in one module. */
 const Legacy = lazy(() => import("@/registry/previews").then((m) => ({ default: m.Preview }))) as ComponentType<{ id: string }>;
 
-const Loading = () => <div className="h-24 w-full max-w-md animate-pulse rounded-xl bg-surface-2" aria-label="Loading preview" />;
+const Loading = () => <div className="h-24 w-full max-w-md animate-pulse rounded-xl bg-surface-2" role="status" aria-label="Loading preview" />;
 
 const subscribe = () => () => {};
 
