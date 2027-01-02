@@ -12,6 +12,7 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
+// Node runs this import by stripping types: keep taxonomy.ts to erasable TS, with file extensions on runtime imports.
 import { KINDS as TAXONOMY } from "../src/content/taxonomy.ts";
 
 const root = join(import.meta.dirname, "..");
