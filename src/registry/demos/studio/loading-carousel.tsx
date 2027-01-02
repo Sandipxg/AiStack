@@ -2,7 +2,7 @@
 
 import React from "react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 import { LoadingCarousel } from "@/registry/aistack/studio/loading-carousel";
 

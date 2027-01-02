@@ -25,8 +25,6 @@ const GALLERY_ART = {
   yoga: { alt: "A quiet morning stretch", src: photoSrc("yoga") },
 } as const;
 
-type GalleryArtwork = keyof typeof GALLERY_ART;
-
 const items = [
   GALLERY_ART.coast,
   GALLERY_ART.glacier,

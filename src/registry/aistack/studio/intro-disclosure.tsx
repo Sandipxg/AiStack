@@ -655,7 +655,7 @@ export function IntroDisclosure({
               <div className="flex items-center space-x-2">
                 <Checkbox
                   id="skipNextTime"
-                  onCheckedChange={(checked) => {
+                  onCheckedChange={() => {
                     hideFeature();
                   }}
                 />

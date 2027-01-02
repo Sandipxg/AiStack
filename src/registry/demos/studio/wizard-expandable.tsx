@@ -9,7 +9,6 @@ import {
   UserCircle,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,10 +21,6 @@ const WHITESPACE_SPLIT = /\s+/;
 
 export default function WizardExpandableDemo() {
   const [submitted, setSubmitted] = useState(false);
-  const [controlledExpanded, setControlledExpanded] = useState(false);
-  const [controlledActiveStep, setControlledActiveStep] = useState<
-    string | null
-  >(null);
 
   const [accountName, setAccountName] = useState("");
   const [accountEmail, setAccountEmail] = useState("");

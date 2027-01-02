@@ -29,8 +29,6 @@ const GALLERY_ART = {
   yoga: { alt: "A quiet morning stretch", src: photoSrc("yoga") },
 } as const;
 
-type GalleryArtwork = keyof typeof GALLERY_ART;
-
 const SCRIPTED_PROMPT = "An isolated coast in warm evening light";
 
 const ASPECT_RATIO = "16 / 9";

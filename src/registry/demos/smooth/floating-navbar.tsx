@@ -27,8 +27,6 @@ const GALLERY_ART = {
   yoga: { alt: "A quiet morning stretch", src: photoSrc("yoga") },
 } as const;
 
-type GalleryArtwork = keyof typeof GALLERY_ART;
-
 const NAV_ITEMS: FloatingNavbarItem[] = [
   { icon: <Home className="size-4" />, id: "home", label: "Home" },
   { icon: <Layers className="size-4" />, id: "features", label: "Features" },

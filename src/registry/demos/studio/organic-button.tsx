@@ -1,7 +1,5 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
-
 import { OrganicButton } from "@/registry/aistack/studio/organic-button";
 
 export default function OrganicButtonDemo() {

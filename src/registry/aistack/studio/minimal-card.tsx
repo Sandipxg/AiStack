@@ -1,6 +1,5 @@
 /* Copyright (c) 2023 Jordan-Gilliam. MIT License. Modified for AiStack. See THIRD_PARTY_NOTICES.md */
 import * as React from "react";
-import Image from "next/image";
 
 import { cn } from "@/lib/utils";
 

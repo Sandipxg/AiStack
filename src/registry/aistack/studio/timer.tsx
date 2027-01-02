@@ -67,10 +67,7 @@ const timerDisplayVariants = cva("font-mono tracking-tight tabular-nums", {
   },
 });
 
-export type TimerRootProps = {
-  /** Whether the timer is in loading/running state */
-  loading?: boolean;
-} & VariantProps<typeof timerVariants> &
+export type TimerRootProps = VariantProps<typeof timerVariants> &
   React.HTMLAttributes<HTMLDivElement>;
 
 export type TimerIconProps = {
@@ -123,7 +120,7 @@ export type UseTimerReturn = {
  * Root container for timer components
  */
 export const TimerRoot = React.forwardRef<HTMLDivElement, TimerRootProps>(
-  ({ variant, size, loading, className, children, ...props }, ref) => {
+  ({ variant, size, className, children, ...props }, ref) => {
     return (
       <div
         ref={ref}
@@ -179,6 +176,8 @@ TimerDisplay.displayName = "TimerDisplay";
 
 export type TimerProps = TimerRootProps &
   UseTimerOptions & {
+    /** Whether the timer is in loading/running state */
+    loading?: boolean;
     /** Time format to display */
     format?: "SS.MS" | "MM:SS" | "HH:MM:SS";
   } & React.HTMLAttributes<HTMLDivElement>;
@@ -209,7 +208,6 @@ export const Timer = React.forwardRef<HTMLDivElement, TimerProps>(
         ref={ref}
         variant={variant}
         size={size}
-        loading={loading}
         className={className}
         {...props}
       >

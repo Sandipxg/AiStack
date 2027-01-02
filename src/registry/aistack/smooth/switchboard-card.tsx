@@ -86,7 +86,6 @@ export default function SwitchboardCard({
   transitionDuration = 200,
   className,
   variant = "default",
-  showButton: _showButton = true,
   href,
   onButtonClick,
 }: SwitchboardCardProps) {

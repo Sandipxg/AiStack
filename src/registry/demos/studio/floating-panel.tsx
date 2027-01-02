@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Image as ImageIcon, Paintbrush, Plus, X } from "lucide-react";
+import { Image as ImageIcon, Paintbrush, Plus } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
 import {
@@ -11,7 +11,6 @@ import {
   FloatingPanelContent,
   FloatingPanelFooter,
   FloatingPanelForm,
-  FloatingPanelHeader,
   FloatingPanelLabel,
   FloatingPanelRoot,
   FloatingPanelSubmitButton,

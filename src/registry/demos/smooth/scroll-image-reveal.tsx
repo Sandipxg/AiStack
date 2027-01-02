@@ -28,8 +28,6 @@ const GALLERY_ART = {
   yoga: { alt: "A quiet morning stretch", src: photoSrc("yoga") },
 } as const;
 
-type GalleryArtwork = keyof typeof GALLERY_ART;
-
 const MASKS = [
   { label: "Wipe", value: "wipe" },
   { label: "Curtain", value: "curtain" },
