@@ -3,6 +3,7 @@ import { getSessionCookie } from "better-auth/cookies";
 import { auth } from "@/lib/auth";
 import { isAdminUser } from "@/lib/admin-identity";
 import { DEV_PREVIEW } from "@/lib/dev-preview";
+import { isKnownPage, missingPageResponse } from "@/lib/page-route-status";
 
 /**
  * Access rules for the whole site.
@@ -54,19 +55,22 @@ async function isAdmin(request: NextRequest) {
   }
 }
 
-const NOT_FOUND_PATH = "/this-page-does-not-exist";
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const signedIn = Boolean(getSessionCookie(request));
 
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
-    if (signedIn) {
-      if (await isAdmin(request)) return NextResponse.next({ headers: { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store" } });
-      return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
+    if (signedIn && await isAdmin(request)) {
+      return NextResponse.next({ headers: { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store" } });
     }
-    // Signed out: falls through to the same sign-in redirect as any other page.
+    return missingPageResponse();
   }
+
+  // Check before authentication redirects and before a loading boundary can
+  // stream. Catalog lookups include published custom items and hidden entries.
+  if (!(await isKnownPage(pathname))) return missingPageResponse();
+
   const ip = request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
 
   if (pathname === "/login" && signedIn) return NextResponse.redirect(new URL("/welcome", request.url));
